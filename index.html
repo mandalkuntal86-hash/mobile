@@ -1486,6 +1486,1406 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
   </div>
 </div>
 
+<script type="text/plain" id="resto-src"><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billzen — Restaurant POS</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"><\/script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 320px !important;
+        margin: 0 !important;
+        padding: 16px !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+        font-size: 12px !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="utensils-crossed" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900 text-base leading-tight truncate" id="hdr-rest-name">Billzen</div>
+          <div class="text-xs text-slate-500 truncate">Restaurant Billing &amp; KOT</div>
+        </div>
+      </div>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center gap-1">
+        <button data-tab="pos" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i> POS &amp; Tables
+        </button>
+        <button data-tab="kds" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="chef-hat" class="w-4 h-4"></i> Kitchen (KOT)
+          <span id="kot-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-blue-600 text-white">0</span>
+        </button>
+        <button data-tab="history" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="receipt" class="w-4 h-4"></i> Bills
+        </button>
+        <button data-tab="menu" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="book-open" class="w-4 h-4"></i> Menu
+        </button>
+        <button data-tab="reports" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Reports
+        </button>
+        <button data-tab="settings" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i> Settings
+        </button>
+      </nav>
+
+      <!-- Mobile Menu Toggle -->
+      <div class="flex items-center gap-2 md:hidden">
+        <button id="mobile-pos-btn" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold">POS</button>
+        <button id="mobile-menu-toggle" class="p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100" aria-label="Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-nav" class="hidden md:hidden border-t border-slate-200 bg-white px-4 py-2 space-y-1">
+      <button data-tab="pos" class="nav-btn w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i> POS &amp; Tables
+      </button>
+      <button data-tab="kds" class="nav-btn w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+        <i data-lucide="chef-hat" class="w-4 h-4"></i> Kitchen (KOT)
+      </button>
+      <button data-tab="history" class="nav-btn w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+        <i data-lucide="receipt" class="w-4 h-4"></i> Bills
+      </button>
+      <button data-tab="menu" class="nav-btn w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+        <i data-lucide="book-open" class="w-4 h-4"></i> Menu
+      </button>
+      <button data-tab="reports" class="nav-btn w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Reports
+      </button>
+      <button data-tab="settings" class="nav-btn w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+        <i data-lucide="settings" class="w-4 h-4"></i> Settings
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 no-print">
+
+    <!-- VIEW 1: POS & TABLES -->
+    <section id="view-pos" class="view-section space-y-4">
+      <!-- Top Bar: Order Mode & Tables -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg" id="order-type-tabs">
+            <button data-otype="Dine-In" class="otype-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">Dine-In</button>
+            <button data-otype="Takeaway" class="otype-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">Takeaway</button>
+            <button data-otype="Delivery" class="otype-btn px-3 py-1.5 rounded-md text-xs font-semibold transition">Delivery</button>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-slate-500">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Vacant</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span> Occupied</span>
+          </div>
+        </div>
+
+        <!-- Table Grid (Shown for Dine-In) -->
+        <div id="table-grid" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+      </div>
+
+      <!-- Split POS: Menu Left, Active Bill Right -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Menu Picker -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5" id="pos-cat-filters"></div>
+            <div class="relative w-full sm:w-56">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="pos-menu-search" placeholder="Search dishes..." class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+
+          <div id="pos-menu-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Active Order Cart -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+          <div class="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-slate-900" id="cart-title">Table 1 — Dine-In</div>
+              <div class="text-xs text-slate-500" id="cart-subtitle">Tap dishes on the left to add</div>
+            </div>
+            <button id="btn-clear-order" class="text-xs font-semibold text-rose-600 hover:text-rose-700 px-2 py-1 rounded-md hover:bg-rose-50">
+              Clear
+            </button>
+          </div>
+
+          <!-- Guest Details -->
+          <div class="px-4 py-2.5 border-b border-slate-100 grid grid-cols-2 gap-2 bg-white">
+            <input type="text" id="cart-guest" placeholder="Guest name (optional)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="text" id="cart-phone" placeholder="Phone (optional)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+
+          <!-- Order Items -->
+          <div id="cart-items" class="p-4 space-y-2.5 max-h-80 overflow-y-auto divide-y divide-slate-100"></div>
+
+          <!-- Discount & Charges -->
+          <div class="px-4 py-3 border-t border-slate-200 bg-slate-50/60 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-slate-600 font-medium">Discount (%)</label>
+              <input type="number" min="0" max="100" step="1" id="cart-discount" class="w-20 px-2 py-1 rounded-md border border-slate-300 bg-white text-right tabular-nums outline-none" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-slate-600 font-medium flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" id="cart-service-toggle" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                Service Charge (<span id="cart-sc-pct">5</span>%)
+              </label>
+              <span class="tabular-nums font-medium text-slate-700" id="cart-sc-amt">₹0.00</span>
+            </div>
+          </div>
+
+          <!-- Totals -->
+          <div class="p-4 border-t border-slate-200 space-y-1.5 text-xs bg-white">
+            <div class="flex justify-between text-slate-600">
+              <span>Item Subtotal</span>
+              <span class="tabular-nums font-medium" id="cart-subtotal">₹0.00</span>
+            </div>
+            <div class="flex justify-between text-emerald-700 hidden" id="cart-disc-row">
+              <span>Discount</span>
+              <span class="tabular-nums font-medium" id="cart-disc-amt">-₹0.00</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>CGST (<span id="cart-cgst-rate">2.5</span>%)</span>
+              <span class="tabular-nums font-medium" id="cart-cgst">₹0.00</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>SGST (<span id="cart-sgst-rate">2.5</span>%)</span>
+              <span class="tabular-nums font-medium" id="cart-sgst">₹0.00</span>
+            </div>
+            <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
+              <span>Grand Total</span>
+              <span class="tabular-nums text-blue-600" id="cart-total">₹0.00</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="p-4 pt-0 grid grid-cols-2 gap-2.5 bg-white">
+            <button id="btn-send-kot" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-1.5">
+              <i data-lucide="chef-hat" class="w-4 h-4 text-blue-600"></i> Send KOT
+            </button>
+            <button id="btn-settle-bill" class="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="printer" class="w-4 h-4"></i> Settle &amp; Bill
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: KITCHEN DISPLAY (KOT) -->
+    <section id="view-kds" class="view-section hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Kitchen Order Tickets (KOT)</h1>
+          <p class="text-sm text-slate-500">Track active kitchen orders from preparation to service.</p>
+        </div>
+      </div>
+      <div id="kds-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- VIEW 3: SETTLED BILLS HISTORY -->
+    <section id="view-history" class="view-section hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Settled Bills</h1>
+          <p class="text-sm text-slate-500">View past restaurant bills, reprint thermal receipts, or export CSV.</p>
+        </div>
+        <button id="btn-export-bills" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex flex-wrap items-center gap-1.5" id="history-pay-filters">
+          <button data-pfilter="All" class="pfilter-chip px-3 py-1.5 rounded-lg text-xs font-semibold">All</button>
+          <button data-pfilter="UPI" class="pfilter-chip px-3 py-1.5 rounded-lg text-xs font-semibold">UPI</button>
+          <button data-pfilter="Cash" class="pfilter-chip px-3 py-1.5 rounded-lg text-xs font-semibold">Cash</button>
+          <button data-pfilter="Card" class="pfilter-chip px-3 py-1.5 rounded-lg text-xs font-semibold">Card</button>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="history-search" placeholder="Search bill # or guest..." class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+              <tr>
+                <th class="py-3 px-4">Bill #</th>
+                <th class="py-3 px-4">Time</th>
+                <th class="py-3 px-4">Type / Table</th>
+                <th class="py-3 px-4">Guest</th>
+                <th class="py-3 px-4">Payment</th>
+                <th class="py-3 px-4 text-right">Total</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MENU MANAGEMENT -->
+    <section id="view-menu" class="view-section hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Menu Management</h1>
+          <p class="text-sm text-slate-500">Add dishes, update prices, or toggle availability.</p>
+        </div>
+        <button id="btn-add-dish" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Add Dish
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+              <tr>
+                <th class="py-3 px-4">Dish Name</th>
+                <th class="py-3 px-4">Category</th>
+                <th class="py-3 px-4">Type</th>
+                <th class="py-3 px-4 text-right">Price</th>
+                <th class="py-3 px-4 text-center">Available</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="menu-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: REPORTS -->
+    <section id="view-reports" class="view-section hidden space-y-5">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">Sales &amp; Kitchen Reports</h1>
+        <p class="text-sm text-slate-500">Daily revenue, payment split, and top-selling categories.</p>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="report-kpis"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-slate-800 mb-3">Sales by Category</h2>
+          <div class="relative h-64">
+            <canvas id="chart-category"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-sm font-bold text-slate-800 mb-3">Payment Methods</h2>
+          <div class="relative h-64">
+            <canvas id="chart-payment"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: SETTINGS -->
+    <section id="view-settings" class="view-section hidden space-y-5">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">Restaurant Settings</h1>
+        <p class="text-sm text-slate-500">Configure receipt header, FSSAI, GST, and service charge.</p>
+      </div>
+
+      <form id="settings-form" class="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4 max-w-2xl shadow-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Restaurant Name</label>
+            <input type="text" id="set-name" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Phone</label>
+            <input type="text" id="set-phone" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">GSTIN</label>
+            <input type="text" id="set-gstin" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">FSSAI License No.</label>
+            <input type="text" id="set-fssai" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Address</label>
+          <textarea id="set-address" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Currency</label>
+            <select id="set-currency" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="INR">INR (₹)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Total GST (%)</label>
+            <input type="number" min="0" max="28" step="0.5" id="set-gst" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Service Charge (%)</label>
+            <input type="number" min="0" max="20" step="0.5" id="set-sc" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+          <button type="button" id="btn-reset-demo" class="px-3.5 py-2 rounded-lg border border-rose-200 text-rose-700 text-sm font-medium hover:bg-rose-50">
+            Restore Sample Data
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">
+            Save Settings
+          </button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <!-- Hidden Print Receipt / KOT Area -->
+  <div id="print-area" class="hidden"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">Modal</h3>
+        <button id="modal-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 no-print"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'dineflow_pos_v1';
+      const CURRENCY_META = {
+        INR: { symbol: '₹', locale: 'en-IN' },
+        USD: { symbol: '$', locale: 'en-US' },
+        EUR: { symbol: '€', locale: 'de-DE' },
+        GBP: { symbol: '£', locale: 'en-GB' }
+      };
+
+      function getDefaultState() {
+        return {
+          settings: {
+            name: 'Spice & Ember Kitchen',
+            phone: '+91 98300 44556',
+            gstin: '19AABCS5678D1Z2',
+            fssai: '12824019000452',
+            address: 'Jessore Road, Habra, West Bengal 743263',
+            currency: 'INR',
+            gstPct: 5,
+            serviceChargePct: 5
+          },
+          menu: [
+            { id: 'm1', name: 'Paneer Tikka', category: 'Starters', price: 240, veg: true, available: true },
+            { id: 'm2', name: 'Chicken Reshmi Kebab', category: 'Starters', price: 290, veg: false, available: true },
+            { id: 'm3', name: 'Crispy Chilli Baby Corn', category: 'Starters', price: 210, veg: true, available: true },
+            { id: 'm4', name: 'Butter Chicken', category: 'Mains', price: 340, veg: false, available: true },
+            { id: 'm5', name: 'Dal Makhani', category: 'Mains', price: 220, veg: true, available: true },
+            { id: 'm6', name: 'Kadai Paneer', category: 'Mains', price: 270, veg: true, available: true },
+            { id: 'm7', name: 'Kolkata Chicken Biryani', category: 'Breads & Rice', price: 310, veg: false, available: true },
+            { id: 'm8', name: 'Butter Naan', category: 'Breads & Rice', price: 55, veg: true, available: true },
+            { id: 'm9', name: 'Jeera Rice', category: 'Breads & Rice', price: 150, veg: true, available: true },
+            { id: 'm10', name: 'Fresh Lime Soda', category: 'Beverages', price: 80, veg: true, available: true },
+            { id: 'm11', name: 'Masala Chai', category: 'Beverages', price: 40, veg: true, available: true },
+            { id: 'm12', name: 'Gulab Jamun (2 pcs)', category: 'Desserts', price: 90, veg: true, available: true }
+          ],
+          tableOrders: {
+            'T1': {
+              orderType: 'Dine-In', table: 'T1', guest: 'Arjun Sen', phone: '', discountPct: 0, addServiceCharge: false,
+              items: [
+                { menuId: 'm4', name: 'Butter Chicken', category: 'Mains', price: 340, qty: 1 },
+                { menuId: 'm8', name: 'Butter Naan', category: 'Breads & Rice', price: 55, qty: 3 }
+              ]
+            },
+            'T3': {
+              orderType: 'Dine-In', table: 'T3', guest: 'Family Table', phone: '', discountPct: 0, addServiceCharge: true,
+              items: [
+                { menuId: 'm1', name: 'Paneer Tikka', category: 'Starters', price: 240, qty: 1 },
+                { menuId: 'm7', name: 'Kolkata Chicken Biryani', category: 'Breads & Rice', price: 310, qty: 2 },
+                { menuId: 'm10', name: 'Fresh Lime Soda', category: 'Beverages', price: 80, qty: 2 }
+              ]
+            }
+          },
+          kots: [
+            {
+              id: 'kot1', kotNumber: 'KOT-101', label: 'Dine-In (T1)', time: '01:20 PM', status: 'Preparing',
+              items: [
+                { name: 'Butter Chicken', qty: 1 },
+                { name: 'Butter Naan', qty: 3 }
+              ]
+            },
+            {
+              id: 'kot2', kotNumber: 'KOT-102', label: 'Dine-In (T3)', time: '01:28 PM', status: 'Ready',
+              items: [
+                { name: 'Paneer Tikka', qty: 1 },
+                { name: 'Kolkata Chicken Biryani', qty: 2 },
+                { name: 'Fresh Lime Soda', qty: 2 }
+              ]
+            }
+          ],
+          settledBills: [
+            {
+              id: 'b1', billNumber: 'BILL-501', timestamp: '2026-12-15 12:15', orderType: 'Dine-In', table: 'T2',
+              guest: 'Riya Das', phone: '9830112233', paymentMode: 'UPI', discountPct: 0, serviceChargeAmt: 0,
+              subtotal: 650, discountAmt: 0, gstAmt: 32.5, grandTotal: 682.5,
+              items: [
+                { name: 'Chicken Reshmi Kebab', category: 'Starters', price: 290, qty: 1 },
+                { name: 'Kolkata Chicken Biryani', category: 'Breads & Rice', price: 310, qty: 1 },
+                { name: 'Masala Chai', category: 'Beverages', price: 40, qty: 1 }
+              ]
+            },
+            {
+              id: 'b2', billNumber: 'BILL-502', timestamp: '2026-12-15 12:48', orderType: 'Takeaway', table: 'TW',
+              guest: 'Suman Ghosh', phone: '9874556677', paymentMode: 'Cash', discountPct: 10, serviceChargeAmt: 0,
+              subtotal: 510, discountAmt: 51, gstAmt: 22.95, grandTotal: 481.95,
+              items: [
+                { name: 'Kadai Paneer', category: 'Mains', price: 270, qty: 1 },
+                { name: 'Jeera Rice', category: 'Breads & Rice', price: 150, qty: 1 },
+                { name: 'Gulab Jamun (2 pcs)', category: 'Desserts', price: 90, qty: 1 }
+              ]
+            },
+            {
+              id: 'b3', billNumber: 'BILL-503', timestamp: '2026-12-15 01:05', orderType: 'Delivery', table: 'DL',
+              guest: 'Neha Verma', phone: '9903112244', paymentMode: 'Card', discountPct: 0, serviceChargeAmt: 0,
+              subtotal: 820, discountAmt: 0, gstAmt: 41, grandTotal: 861,
+              items: [
+                { name: 'Butter Chicken', category: 'Mains', price: 340, qty: 2 },
+                { name: 'Butter Naan', category: 'Breads & Rice', price: 55, qty: 2 },
+                { name: 'Masala Chai', category: 'Beverages', price: 40, qty: 1 }
+              ]
+            }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const b = window.parent && window.parent.__restoBridge;
+          if (b) {
+            const p = b.load();
+            if (p && p.settings && Array.isArray(p.menu)) return p;
+            const d0 = getDefaultState();
+            d0.settings.name = b.companyName() || d0.settings.name;
+            d0.tableOrders = {}; d0.kots = []; d0.settledBills = [];
+            return d0;
+          }
+        } catch (e) {}
+        return getDefaultState();
+      }
+
+      function saveState() {
+        try { window.parent.__restoBridge.save(JSON.parse(JSON.stringify(state))); } catch (e) {}
+      }
+
+      let state = loadState();
+      let activeTab = 'pos';
+      let currentOrderType = 'Dine-In';
+      let currentTable = 'T1';
+      let posCategory = 'All';
+      let posSearch = '';
+      let historyPayFilter = 'All';
+      let historySearch = '';
+      let chartCat = null;
+      let chartPay = null;
+
+      const TABLES = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
+
+      function activeOrderKey() {
+        if (currentOrderType === 'Dine-In') return currentTable;
+        return currentOrderType === 'Takeaway' ? 'TAKEAWAY' : 'DELIVERY';
+      }
+
+      function getActiveOrder() {
+        const key = activeOrderKey();
+        if (!state.tableOrders[key]) {
+          state.tableOrders[key] = {
+            orderType: currentOrderType,
+            table: currentOrderType === 'Dine-In' ? currentTable : (currentOrderType === 'Takeaway' ? 'TW' : 'DL'),
+            guest: '',
+            phone: '',
+            discountPct: 0,
+            addServiceCharge: false,
+            items: []
+          };
+        }
+        return state.tableOrders[key];
+      }
+
+      function formatMoney(val) {
+        const num = Number(val) || 0;
+        const meta = CURRENCY_META[state.settings.currency] || CURRENCY_META.INR;
+        return meta.symbol + num.toLocaleString(meta.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function computeOrderTotals(order) {
+        const subtotal = (order.items || []).reduce((acc, it) => acc + (Number(it.price) || 0) * (Number(it.qty) || 0), 0);
+        const discPct = Math.min(100, Math.max(0, Number(order.discountPct) || 0));
+        const discountAmt = subtotal * (discPct / 100);
+        const afterDisc = subtotal - discountAmt;
+        const scPct = order.addServiceCharge ? (Number(state.settings.serviceChargePct) || 0) : 0;
+        const serviceChargeAmt = afterDisc * (scPct / 100);
+        const gstPct = Number(state.settings.gstPct) || 0;
+        const gstAmt = (afterDisc + serviceChargeAmt) * (gstPct / 100);
+        const grandTotal = afterDisc + serviceChargeAmt + gstAmt;
+        return { subtotal, discountAmt, serviceChargeAmt, gstAmt, grandTotal };
+      }
+
+      // ========================
+      // DISH PHOTO AUTO-FETCH (TheMealDB -> Wikipedia fallback)
+      // ========================
+      async function fetchJSON(url, ms = 7000) {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), ms);
+        try {
+          const r = await fetch(url, { signal: ctl.signal });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return await r.json();
+        } finally { clearTimeout(t); }
+      }
+      const STOP = new Set(['fresh','crispy','special','hot','cold','the','and','with','of','pcs','pc','plate','full','half','style','spicy','sweet','large','small','mini']);
+      const stem = w => w.replace(/(ies)$/,'y').replace(/s$/,'');
+      const tokens = str => String(str || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+      // Required words: drop filler words, then keep the last 2 words (the real dish name) if there are many
+      function coreTokens(name) {
+        let t = tokens(name).filter(w => !STOP.has(w));
+        if (t.length > 2) t = t.slice(-2);
+        return t.map(stem);
+      }
+      function titleMatches(title, core) {
+        const tt = new Set(tokens(title).map(stem));
+        return core.length > 0 && core.every(w => tt.has(w));
+      }
+      async function candMealDB(q, core) {
+        try {
+          const j = await fetchJSON('https://www.themealdb.com/api/json/v1/1/search.php?s=' + encodeURIComponent(q));
+          return (j.meals || []).filter(m => titleMatches(m.strMeal, core)).map(m => ({ url: m.strMealThumb + '/preview', title: m.strMeal, src: 'TheMealDB' }));
+        } catch (e) { return []; }
+      }
+      async function candWikipedia(q, core) {
+        try {
+          const j = await fetchJSON('https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrlimit=10&prop=pageimages&piprop=thumbnail&pithumbsize=400&format=json&origin=*&gsrsearch=' + encodeURIComponent(q));
+          return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index)
+            .filter(pg => pg.thumbnail && titleMatches(pg.title, core))
+            .map(pg => ({ url: pg.thumbnail.source, title: pg.title, src: 'Wikipedia' }));
+        } catch (e) { return []; }
+      }
+      async function candCommons(q, core) {
+        try {
+          const j = await fetchJSON('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=15&prop=imageinfo&iiprop=url|mime&iiurlwidth=400&format=json&origin=*&gsrsearch=' + encodeURIComponent(q));
+          return Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index)
+            .filter(pg => pg.imageinfo && /image\/(jpeg|png)/.test(pg.imageinfo[0].mime) && titleMatches(pg.title.replace(/^File:/, '').replace(/\.\w+$/, ''), core))
+            .map(pg => ({ url: pg.imageinfo[0].thumburl || pg.imageinfo[0].url, title: pg.title.replace(/^File:/, ''), src: 'Wikimedia' }));
+        } catch (e) { return []; }
+      }
+      // Returns a list of photo candidates whose title really contains the dish words
+      async function fetchDishCandidates(name) {
+        const core = coreTokens(name);
+        const q = core.join(' ');
+        if (q.length < 3) return [];
+        const [m, w, c] = await Promise.all([candMealDB(q, core), candWikipedia(q, core), candCommons(q, core)]);
+        const seen = new Set();
+        return [...m, ...w, ...c].filter(x => x.url && !seen.has(x.url) && seen.add(x.url)).slice(0, 8);
+      }
+      async function fetchDishImage(name) {
+        const c = await fetchDishCandidates(name);
+        return c.length ? c[0].url : '';
+      }
+      let backfilling = false;
+      async function backfillDishImages() {
+        if (backfilling) return;
+        backfilling = true;
+        if (state.imgVersion !== 2) {
+          state.menu.forEach(m => { m.img = ''; m.imgTried = false; });
+          state.imgVersion = 2; saveState();
+        }
+        for (const m of state.menu.slice()) {
+          if (m.img || m.imgTried) continue;
+          const u = await fetchDishImage(m.name);
+          m.img = u; m.imgTried = true;
+          saveState();
+          if (u) { if (activeTab === 'pos') renderPOS(); else if (activeTab === 'menu') renderMenuMgmt(); }
+        }
+        backfilling = false;
+      }
+      function dishThumb(m, cls) {
+        return m.img ? `<img src="${escapeHtml(m.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="${cls}" onerror="this.style.display='none'" />` : '';
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+      }
+
+      function showToast(msg, type = 'success') {
+        const c = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-900'} text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg transition-opacity duration-300`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2500);
+      }
+
+      function openModal(title, html, onMount) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = html;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        if (onMount) onMount();
+      }
+      function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => { if (e.target.id === 'modal-backdrop') closeModal(); });
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.view-section').forEach(s => s.classList.add('hidden'));
+        document.getElementById(`view-${tab}`).classList.remove('hidden');
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const match = btn.dataset.tab === tab;
+          btn.classList.toggle('bg-blue-50', match);
+          btn.classList.toggle('text-blue-700', match);
+          btn.classList.toggle('text-slate-600', !match);
+          btn.classList.toggle('hover:bg-slate-100', !match);
+        });
+        document.getElementById('mobile-nav').classList.add('hidden');
+        renderActiveTab();
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('mobile-menu-toggle').addEventListener('click', () => document.getElementById('mobile-nav').classList.toggle('hidden'));
+      document.getElementById('mobile-pos-btn').addEventListener('click', () => switchTab('pos'));
+
+      function renderHeader() {
+        document.getElementById('hdr-rest-name').textContent = 'Billzen';
+        const activeKots = state.kots.filter(k => k.status !== 'Served').length;
+        const badge = document.getElementById('kot-badge');
+        badge.textContent = activeKots;
+        badge.classList.toggle('hidden', activeKots === 0);
+      }
+
+      function renderActiveTab() {
+        renderHeader();
+        if (activeTab === 'pos') renderPOS();
+        else if (activeTab === 'kds') renderKDS();
+        else if (activeTab === 'history') renderHistory();
+        else if (activeTab === 'menu') renderMenuMgmt();
+        else if (activeTab === 'reports') renderReports();
+        else if (activeTab === 'settings') renderSettings();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ========================
+      // 1. POS & TABLES
+      // ========================
+      function renderPOS() {
+        document.querySelectorAll('.otype-btn').forEach(b => {
+          const active = b.dataset.otype === currentOrderType;
+          b.className = `otype-btn px-3 py-1.5 rounded-md text-xs font-semibold transition ${active ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+        });
+
+        const tGrid = document.getElementById('table-grid');
+        if (currentOrderType === 'Dine-In') {
+          tGrid.classList.remove('hidden');
+          tGrid.innerHTML = TABLES.map(t => {
+            const ord = state.tableOrders[t];
+            const occupied = ord && ord.items && ord.items.length > 0;
+            const isSel = currentTable === t;
+            const total = occupied ? computeOrderTotals(ord).grandTotal : 0;
+            return `
+              <button data-table="${t}" class="table-btn p-2 rounded-xl border text-left transition ${isSel ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-500/20' : occupied ? 'border-blue-200 bg-blue-50/40 hover:border-blue-400' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-900">${t}</span>
+                  <span class="w-2 h-2 rounded-full ${occupied ? 'bg-blue-500' : 'bg-emerald-500'}"></span>
+                </div>
+                <div class="text-[11px] mt-1 tabular-nums ${occupied ? 'font-semibold text-blue-700' : 'text-slate-400'}">
+                  ${occupied ? formatMoney(total) : 'Vacant'}
+                </div>
+              </button>
+            `;
+          }).join('');
+        } else {
+          tGrid.classList.add('hidden');
+        }
+
+        const cats = ['All', ...new Set(state.menu.map(m => m.category))];
+        document.getElementById('pos-cat-filters').innerHTML = cats.map(c => {
+          const active = c === posCategory;
+          return `<button data-cat="${escapeHtml(c)}" class="cat-chip px-3 py-1.5 rounded-lg text-xs font-semibold transition ${active ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}">${escapeHtml(c)}</button>`;
+        }).join('');
+
+        const q = posSearch.trim().toLowerCase();
+        const filtered = state.menu.filter(m => {
+          if (!m.available) return false;
+          if (posCategory !== 'All' && m.category !== posCategory) return false;
+          if (q && !m.name.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        document.getElementById('pos-menu-grid').innerHTML = filtered.map(m => `
+          <button data-add-dish="${m.id}" class="dish-card bg-white rounded-xl border border-slate-200 p-3 text-left hover:border-blue-400 hover:shadow-sm transition flex flex-col justify-between gap-2">
+            ${m.img ? `<div class="-mx-3 -mt-3 h-24 rounded-t-xl overflow-hidden bg-slate-100">${dishThumb(m, 'w-full h-full object-cover')}</div>` : ''}
+            <div class="flex items-start justify-between gap-2">
+              <span class="font-semibold text-xs sm:text-sm text-slate-900 leading-snug">${escapeHtml(m.name)}</span>
+              <span class="w-3 h-3 rounded-sm border flex items-center justify-center shrink-0 mt-0.5 ${m.veg ? 'border-emerald-600' : 'border-rose-600'}">
+                <span class="w-1.5 h-1.5 rounded-full ${m.veg ? 'bg-emerald-600' : 'bg-rose-600'}"></span>
+              </span>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-slate-400">${escapeHtml(m.category)}</span>
+              <span class="text-xs sm:text-sm font-bold text-slate-900 tabular-nums">${formatMoney(m.price)}</span>
+            </div>
+          </button>
+        `).join('') || '<div class="col-span-full py-10 text-center text-sm text-slate-400 bg-white rounded-xl border border-dashed border-slate-300">No dishes match your filter.</div>';
+
+        renderCart();
+      }
+
+      function renderCart() {
+        const ord = getActiveOrder();
+        document.getElementById('cart-title').textContent = currentOrderType === 'Dine-In' ? `Table ${currentTable} — Dine-In` : `${currentOrderType} Order`;
+        const itemCount = ord.items.reduce((s, i) => s + i.qty, 0);
+        document.getElementById('cart-subtitle').textContent = itemCount ? `${itemCount} item(s) in order` : 'Tap dishes on the left to add';
+
+        document.getElementById('cart-guest').value = ord.guest || '';
+        document.getElementById('cart-phone').value = ord.phone || '';
+        document.getElementById('cart-discount').value = ord.discountPct || 0;
+        document.getElementById('cart-service-toggle').checked = !!ord.addServiceCharge;
+        document.getElementById('cart-sc-pct').textContent = state.settings.serviceChargePct || 0;
+
+        const halfGst = ((Number(state.settings.gstPct) || 0) / 2).toFixed(1).replace(/\.0$/, '');
+        document.getElementById('cart-cgst-rate').textContent = halfGst;
+        document.getElementById('cart-sgst-rate').textContent = halfGst;
+
+        const cartEl = document.getElementById('cart-items');
+        if (!ord.items.length) {
+          cartEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Order is empty. Tap any dish to add.</div>';
+        } else {
+          cartEl.innerHTML = ord.items.map((it, idx) => `
+            <div class="pt-2.5 first:pt-0 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(it.name)}</div>
+                <div class="text-[11px] text-slate-500 tabular-nums">${formatMoney(it.price)} each</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-qty-dec="${idx}" class="w-6 h-6 rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100 flex items-center justify-center text-xs font-bold">-</button>
+                <span class="w-6 text-center text-xs font-bold tabular-nums">${it.qty}</span>
+                <button data-qty-inc="${idx}" class="w-6 h-6 rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100 flex items-center justify-center text-xs font-bold">+</button>
+              </div>
+              <div class="w-16 text-right text-xs font-bold text-slate-900 tabular-nums shrink-0">${formatMoney(it.price * it.qty)}</div>
+            </div>
+          `).join('');
+        }
+
+        const t = computeOrderTotals(ord);
+        document.getElementById('cart-subtotal').textContent = formatMoney(t.subtotal);
+        document.getElementById('cart-sc-amt').textContent = formatMoney(t.serviceChargeAmt);
+        const discRow = document.getElementById('cart-disc-row');
+        if (t.discountAmt > 0) {
+          discRow.classList.remove('hidden');
+          document.getElementById('cart-disc-amt').textContent = '-' + formatMoney(t.discountAmt);
+        } else {
+          discRow.classList.add('hidden');
+        }
+        document.getElementById('cart-cgst').textContent = formatMoney(t.gstAmt / 2);
+        document.getElementById('cart-sgst').textContent = formatMoney(t.gstAmt / 2);
+        document.getElementById('cart-total').textContent = formatMoney(t.grandTotal);
+      }
+
+      document.getElementById('order-type-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('.otype-btn');
+        if (btn) { currentOrderType = btn.dataset.otype; renderPOS(); }
+      });
+      document.getElementById('table-grid').addEventListener('click', (e) => {
+        const btn = e.target.closest('.table-btn');
+        if (btn) { currentTable = btn.dataset.table; renderPOS(); }
+      });
+      document.getElementById('pos-cat-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.cat-chip');
+        if (btn) { posCategory = btn.dataset.cat; renderPOS(); }
+      });
+      document.getElementById('pos-menu-search').addEventListener('input', (e) => {
+        posSearch = e.target.value;
+        renderPOS();
+      });
+      document.getElementById('pos-menu-grid').addEventListener('click', (e) => {
+        const card = e.target.closest('.dish-card');
+        if (!card) return;
+        const dish = state.menu.find(m => m.id === card.dataset.addDish);
+        if (!dish) return;
+        const ord = getActiveOrder();
+        const existing = ord.items.find(i => i.menuId === dish.id);
+        if (existing) existing.qty += 1;
+        else ord.items.push({ menuId: dish.id, name: dish.name, category: dish.category, price: dish.price, qty: 1 });
+        saveState();
+        renderPOS();
+      });
+
+      document.getElementById('cart-items').addEventListener('click', (e) => {
+        const dec = e.target.closest('[data-qty-dec]');
+        const inc = e.target.closest('[data-qty-inc]');
+        const ord = getActiveOrder();
+        if (dec) {
+          const idx = Number(dec.dataset.qtyDec);
+          ord.items[idx].qty -= 1;
+          if (ord.items[idx].qty <= 0) ord.items.splice(idx, 1);
+          saveState();
+          renderPOS();
+        } else if (inc) {
+          const idx = Number(inc.dataset.qtyInc);
+          ord.items[idx].qty += 1;
+          saveState();
+          renderPOS();
+        }
+      });
+
+      document.getElementById('cart-guest').addEventListener('input', (e) => { getActiveOrder().guest = e.target.value; saveState(); });
+      document.getElementById('cart-phone').addEventListener('input', (e) => { getActiveOrder().phone = e.target.value; saveState(); });
+      document.getElementById('cart-discount').addEventListener('input', (e) => { getActiveOrder().discountPct = Number(e.target.value) || 0; saveState(); renderCart(); });
+      document.getElementById('cart-service-toggle').addEventListener('change', (e) => { getActiveOrder().addServiceCharge = e.target.checked; saveState(); renderCart(); });
+
+      document.getElementById('btn-clear-order').addEventListener('click', () => {
+        delete state.tableOrders[activeOrderKey()];
+        saveState();
+        renderPOS();
+        showToast('Order cleared');
+      });
+
+      document.getElementById('btn-send-kot').addEventListener('click', () => {
+        const ord = getActiveOrder();
+        if (!ord.items.length) { showToast('Add items before sending KOT', 'error'); return; }
+        const kotNum = 'KOT-' + (101 + state.kots.length);
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const label = currentOrderType === 'Dine-In' ? `Dine-In (${currentTable})` : currentOrderType;
+        state.kots.unshift({
+          id: 'kot_' + Date.now(),
+          kotNumber: kotNum,
+          label,
+          time: nowTime,
+          status: 'Preparing',
+          items: ord.items.map(i => ({ name: i.name, qty: i.qty }))
+        });
+        saveState();
+        renderHeader();
+        showToast(`${kotNum} sent to kitchen`);
+      });
+
+      document.getElementById('btn-settle-bill').addEventListener('click', () => {
+        const ord = getActiveOrder();
+        if (!ord.items.length) { showToast('Add items before billing', 'error'); return; }
+        const t = computeOrderTotals(ord);
+        openModal('Settle & Print Bill', `
+          <div class="space-y-4">
+            <div class="bg-slate-50 rounded-xl p-3.5 flex items-center justify-between border border-slate-200">
+              <span class="text-sm font-medium text-slate-600">Payable Amount</span>
+              <span class="text-xl font-bold text-blue-600 tabular-nums">${formatMoney(t.grandTotal)}</span>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">Select Payment Mode</label>
+              <div class="grid grid-cols-3 gap-2" id="pay-mode-grid">
+                <button type="button" data-pm="UPI" class="pm-btn py-2.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 text-xs font-bold">UPI / QR</button>
+                <button type="button" data-pm="Cash" class="pm-btn py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold">Cash</button>
+                <button type="button" data-pm="Card" class="pm-btn py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold">Card</button>
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="settle-cancel" class="px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700">Cancel</button>
+              <button type="button" id="settle-confirm" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">Complete &amp; Print</button>
+            </div>
+          </div>
+        `, () => {
+          let chosenPM = 'UPI';
+          document.getElementById('pay-mode-grid').addEventListener('click', (e) => {
+            const b = e.target.closest('.pm-btn');
+            if (!b) return;
+            chosenPM = b.dataset.pm;
+            document.querySelectorAll('.pm-btn').forEach(x => {
+              const sel = x.dataset.pm === chosenPM;
+              x.className = `pm-btn py-2.5 rounded-xl text-xs font-bold ${sel ? 'border-2 border-blue-600 bg-blue-50 text-blue-700' : 'border border-slate-200 bg-white text-slate-700'}`;
+            });
+          });
+          document.getElementById('settle-cancel').addEventListener('click', closeModal);
+          document.getElementById('settle-confirm').addEventListener('click', () => {
+            const billNum = 'BILL-' + (501 + state.settledBills.length);
+            const now = new Date();
+            const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+            const bill = {
+              id: 'b_' + Date.now(),
+              billNumber: billNum,
+              timestamp: ts,
+              orderType: ord.orderType,
+              table: ord.table,
+              guest: ord.guest || 'Walk-in Guest',
+              phone: ord.phone || '',
+              paymentMode: chosenPM,
+              discountPct: ord.discountPct || 0,
+              serviceChargeAmt: t.serviceChargeAmt,
+              subtotal: t.subtotal,
+              discountAmt: t.discountAmt,
+              gstAmt: t.gstAmt,
+              grandTotal: t.grandTotal,
+              items: JSON.parse(JSON.stringify(ord.items))
+            };
+            state.settledBills.unshift(bill);
+            delete state.tableOrders[activeOrderKey()];
+            saveState();
+            closeModal();
+            renderPOS();
+            showToast(`${billNum} settled via ${chosenPM}`);
+            printReceipt(bill);
+          });
+        });
+      });
+
+      function printReceipt(bill) {
+        const s = state.settings;
+        const area = document.getElementById('print-area');
+        area.innerHTML = `
+          <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:8px; margin-bottom:8px;">
+            <div style="font-size:15px; font-weight:bold;">${escapeHtml(s.name)}</div>
+            <div style="font-size:11px;">${escapeHtml(s.address)}</div>
+            ${s.phone ? `<div style="font-size:11px;">Ph: ${escapeHtml(s.phone)}</div>` : ''}
+            ${s.gstin ? `<div style="font-size:11px;">GSTIN: ${escapeHtml(s.gstin)}</div>` : ''}
+            ${s.fssai ? `<div style="font-size:11px;">FSSAI: ${escapeHtml(s.fssai)}</div>` : ''}
+          </div>
+          <div style="font-size:11px; margin-bottom:8px;">
+            <div><strong>Bill:</strong> ${escapeHtml(bill.billNumber)} &nbsp; <strong>Mode:</strong> ${escapeHtml(bill.orderType)} (${escapeHtml(bill.table)})</div>
+            <div><strong>Date:</strong> ${escapeHtml(bill.timestamp)} &nbsp; <strong>Pay:</strong> ${escapeHtml(bill.paymentMode)}</div>
+            ${bill.guest ? `<div><strong>Guest:</strong> ${escapeHtml(bill.guest)}</div>` : ''}
+          </div>
+          <table style="width:100%; font-size:11px; border-collapse:collapse; border-top:1px dashed #000; border-bottom:1px dashed #000;">
+            <thead>
+              <tr>
+                <th style="text-align:left; padding:4px 0;">Item</th>
+                <th style="text-align:right; padding:4px 0;">Qty</th>
+                <th style="text-align:right; padding:4px 0;">Amt</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${bill.items.map(it => `
+                <tr>
+                  <td style="padding:3px 0;">${escapeHtml(it.name)}</td>
+                  <td style="text-align:right; padding:3px 0;">${it.qty}</td>
+                  <td style="text-align:right; padding:3px 0;">${formatMoney(it.price * it.qty)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="font-size:11px; margin-top:8px;">
+            <div style="display:flex; justify-content:space-between;"><span>Subtotal</span><span>${formatMoney(bill.subtotal)}</span></div>
+            ${bill.discountAmt > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Discount</span><span>-${formatMoney(bill.discountAmt)}</span></div>` : ''}
+            ${bill.serviceChargeAmt > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Service Charge</span><span>${formatMoney(bill.serviceChargeAmt)}</span></div>` : ''}
+            <div style="display:flex; justify-content:space-between;"><span>CGST</span><span>${formatMoney(bill.gstAmt / 2)}</span></div>
+            <div style="display:flex; justify-content:space-between;"><span>SGST</span><span>${formatMoney(bill.gstAmt / 2)}</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:bold; border-top:1px dashed #000; margin-top:4px; padding-top:4px;">
+              <span>GRAND TOTAL</span><span>${formatMoney(bill.grandTotal)}</span>
+            </div>
+          </div>
+          <div style="text-align:center; font-size:11px; margin-top:12px;">Thank you! Visit again.</div>
+        `;
+        area.classList.remove('hidden');
+        window.print();
+        setTimeout(() => area.classList.add('hidden'), 500);
+      }
+
+      // ========================
+      // 2. KITCHEN DISPLAY (KOT)
+      // ========================
+      function renderKDS() {
+        const grid = document.getElementById('kds-grid');
+        if (!state.kots.length) {
+          grid.innerHTML = '<div class="col-span-full py-12 text-center text-slate-400 bg-white rounded-xl border border-dashed border-slate-300">No kitchen tickets yet.</div>';
+          return;
+        }
+        grid.innerHTML = state.kots.map(k => {
+          const badge = k.status === 'Preparing' ? 'bg-amber-100 text-amber-800' : k.status === 'Ready' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600';
+          return `
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-slate-900">${escapeHtml(k.kotNumber)} — ${escapeHtml(k.label)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${badge}">${k.status}</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(k.time)}</div>
+                <ul class="mt-3 space-y-1.5 text-sm border-t border-slate-100 pt-2.5">
+                  ${k.items.map(it => `<li class="flex justify-between"><span>${escapeHtml(it.name)}</span><span class="font-bold tabular-nums">x${it.qty}</span></li>`).join('')}
+                </ul>
+              </div>
+              <div class="pt-2 border-t border-slate-100 flex gap-2">
+                ${k.status === 'Preparing' ? `<button data-kot-next="${k.id}" data-to="Ready" class="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Mark Ready</button>` : ''}
+                ${k.status === 'Ready' ? `<button data-kot-next="${k.id}" data-to="Served" class="flex-1 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-900">Mark Served</button>` : ''}
+                <button data-kot-del="${k.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 text-xs">Dismiss</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('kds-grid').addEventListener('click', (e) => {
+        const nextBtn = e.target.closest('[data-kot-next]');
+        const delBtn = e.target.closest('[data-kot-del]');
+        if (nextBtn) {
+          const k = state.kots.find(x => x.id === nextBtn.dataset.kotNext);
+          if (k) { k.status = nextBtn.dataset.to; saveState(); renderHeader(); renderKDS(); }
+        } else if (delBtn) {
+          state.kots = state.kots.filter(x => x.id !== delBtn.dataset.kotDel);
+          saveState(); renderHeader(); renderKDS();
+        }
+      });
+
+      // ========================
+      // 3. SETTLED BILLS HISTORY
+      // ========================
+      function renderHistory() {
+        document.querySelectorAll('.pfilter-chip').forEach(b => {
+          const active = b.dataset.pfilter === historyPayFilter;
+          b.className = `pfilter-chip px-3 py-1.5 rounded-lg text-xs font-semibold transition ${active ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
+        });
+        const q = historySearch.trim().toLowerCase();
+        const filtered = state.settledBills.filter(b => {
+          if (historyPayFilter !== 'All' && b.paymentMode !== historyPayFilter) return false;
+          if (q && !b.billNumber.toLowerCase().includes(q) && !(b.guest || '').toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const tbody = document.getElementById('history-table-body');
+        tbody.innerHTML = filtered.map(b => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3 px-4 font-semibold text-blue-700 tabular-nums">${escapeHtml(b.billNumber)}</td>
+            <td class="py-3 px-4 text-slate-500 text-xs tabular-nums">${escapeHtml(b.timestamp)}</td>
+            <td class="py-3 px-4 text-slate-700">${escapeHtml(b.orderType)} (${escapeHtml(b.table)})</td>
+            <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(b.guest)}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">${escapeHtml(b.paymentMode)}</span></td>
+            <td class="py-3 px-4 text-right font-bold text-slate-900 tabular-nums">${formatMoney(b.grandTotal)}</td>
+            <td class="py-3 px-4 text-right">
+              <button data-reprint="${b.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100">Reprint</button>
+            </td>
+          </tr>
+        `).join('') || '<tr><td colspan="7" class="py-10 text-center text-slate-400">No settled bills found.</td></tr>';
+      }
+
+      document.getElementById('history-pay-filters').addEventListener('click', (e) => {
+        const b = e.target.closest('.pfilter-chip');
+        if (b) { historyPayFilter = b.dataset.pfilter; renderHistory(); }
+      });
+      document.getElementById('history-search').addEventListener('input', (e) => {
+        historySearch = e.target.value; renderHistory();
+      });
+      document.getElementById('history-table-body').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-reprint]');
+        if (btn) {
+          const b = state.settledBills.find(x => x.id === btn.dataset.reprint);
+          if (b) printReceipt(b);
+        }
+      });
+      document.getElementById('btn-export-bills').addEventListener('click', () => {
+        const rows = [['Bill #', 'Timestamp', 'Order Type', 'Table', 'Guest', 'Payment', 'Subtotal', 'Discount', 'Service Charge', 'GST', 'Grand Total']];
+        state.settledBills.forEach(b => rows.push([b.billNumber, b.timestamp, b.orderType, b.table, b.guest, b.paymentMode, b.subtotal.toFixed(2), b.discountAmt.toFixed(2), b.serviceChargeAmt.toFixed(2), b.gstAmt.toFixed(2), b.grandTotal.toFixed(2)]));
+        const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'restaurant_bills.csv';
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast('Exported restaurant bills CSV');
+      });
+
+      // ========================
+      // 4. MENU MANAGEMENT
+      // ========================
+      function renderMenuMgmt() {
+        document.getElementById('menu-table-body').innerHTML = state.menu.map(m => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3 px-4 font-medium text-slate-900"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-lg bg-slate-100 overflow-hidden shrink-0">${dishThumb(m, 'w-full h-full object-cover')}</div><span>${escapeHtml(m.name)}</span></div></td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(m.category)}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${m.veg ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${m.veg ? 'Veg' : 'Non-Veg'}</span></td>
+            <td class="py-3 px-4 text-right font-semibold tabular-nums">${formatMoney(m.price)}</td>
+            <td class="py-3 px-4 text-center">
+              <button data-toggle-avail="${m.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold ${m.available ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${m.available ? 'In Stock' : 'Sold Out'}</button>
+            </td>
+            <td class="py-3 px-4 text-right">
+              <button data-edit-dish="${m.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+              <button data-del-dish="${m.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </td>
+          </tr>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openDishModal(existing = null) {
+        const d = existing || { name: '', category: 'Mains', price: 0, veg: true, available: true };
+        openModal(existing ? 'Edit Dish' : 'Add Dish', `
+          <form id="dish-form" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Dish Name *</label>
+              <input type="text" id="df-name" required value="${escapeHtml(d.name)}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                <input type="text" id="df-cat" value="${escapeHtml(d.category)}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Price *</label>
+                <input type="number" min="0" step="1" id="df-price" required value="${d.price}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-600">Dish Photo</label>
+                <button type="button" id="df-refetch" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Fetch photo again</button>
+              </div>
+              <div class="flex items-center gap-3">
+                <div id="df-preview" class="w-20 h-20 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center text-[10px] text-slate-400 text-center">No photo</div>
+                <div class="flex-1 min-w-0">
+                  <input type="url" id="df-img" placeholder="Auto-filled from internet (or paste image URL)" value="${escapeHtml(d.img || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-blue-500" />
+                  <div id="df-img-status" class="text-[11px] text-slate-400 mt-1">Photo is fetched automatically when you type the dish name.</div>
+                </div>
+              </div>
+              <div id="df-cands" class="flex gap-2 overflow-x-auto pt-2"></div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Dietary Type</label>
+              <select id="df-veg" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white outline-none">
+                <option value="true" ${d.veg ? 'selected' : ''}>Veg</option>
+                <option value="false" ${!d.veg ? 'selected' : ''}>Non-Veg</option>
+              </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="df-cancel" class="px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">Save</button>
+            </div>
+          </form>
+        `, () => {
+          document.getElementById('df-cancel').addEventListener('click', closeModal);
+          const nameEl = document.getElementById('df-name'), imgEl = document.getElementById('df-img');
+          const prevEl = document.getElementById('df-preview'), statEl = document.getElementById('df-img-status');
+          let timer = null, userEdited = !!(existing && existing.img), reqId = 0;
+          function showPreview() {
+            const u = imgEl.value.trim();
+            prevEl.innerHTML = u ? `<img src="${escapeHtml(u)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentNode.textContent='Cannot load'" />` : 'No photo';
+          }
+          const candEl = document.getElementById('df-cands');
+          async function autoFetch(force) {
+            const nm = nameEl.value.trim();
+            if (nm.length < 3 || (userEdited && !force)) return;
+            const my = ++reqId;
+            statEl.textContent = 'Searching photo on the internet...';
+            candEl.innerHTML = '';
+            const list = await fetchDishCandidates(nm);
+            if (my !== reqId) return;
+            if (list.length) {
+              imgEl.value = list[0].url;
+              statEl.textContent = list.length > 1 ? 'Wrong photo? Tap another one below.' : 'Photo found. Paste a URL if you want a different one.';
+              candEl.innerHTML = list.length > 1 ? list.map(c => `<button type="button" data-url="${escapeHtml(c.url)}" title="${escapeHtml(c.title)} (${c.src})" class="w-14 h-14 rounded-lg overflow-hidden border-2 border-transparent hover:border-blue-500 shrink-0 bg-slate-100"><img src="${escapeHtml(c.url)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentNode.remove()" /></button>`).join('') : '';
+            } else {
+              imgEl.value = '';
+              statEl.textContent = 'No matching photo found. Paste an image URL if you want one.';
+            }
+            showPreview();
+          }
+          candEl.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-url]');
+            if (!b) return;
+            imgEl.value = b.dataset.url; userEdited = true; showPreview();
+          });
+          nameEl.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => autoFetch(false), 800); });
+          imgEl.addEventListener('input', () => { userEdited = imgEl.value.trim() !== ''; showPreview(); });
+          document.getElementById('df-refetch').addEventListener('click', () => { userEdited = false; autoFetch(true); });
+          showPreview();
+          if (!existing || !existing.img) autoFetch(false);
+          document.getElementById('dish-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const payload = {
+              id: existing ? existing.id : 'm_' + Date.now(),
+              name: document.getElementById('df-name').value.trim(),
+              category: document.getElementById('df-cat').value.trim() || 'Mains',
+              price: Number(document.getElementById('df-price').value) || 0,
+              veg: document.getElementById('df-veg').value === 'true',
+              available: existing ? existing.available : true,
+              img: document.getElementById('df-img').value.trim(),
+              imgTried: true
+            };
+            if (existing) {
+              const idx = state.menu.findIndex(x => x.id === existing.id);
+              if (idx !== -1) state.menu[idx] = payload;
+              showToast('Dish updated');
+            } else {
+              state.menu.push(payload);
+              showToast('Dish added');
+            }
+            saveState(); closeModal(); renderMenuMgmt();
+            if (!payload.img) {
+              fetchDishImage(payload.name).then(u => {
+                const m = state.menu.find(x => x.id === payload.id);
+                if (u && m && !m.img) { m.img = u; saveState(); if (activeTab === 'menu') renderMenuMgmt(); else if (activeTab === 'pos') renderPOS(); }
+              });
+            }
+          });
+        });
+      }
+
+      document.getElementById('btn-add-dish').addEventListener('click', () => openDishModal());
+      document.getElementById('menu-table-body').addEventListener('click', (e) => {
+        const tog = e.target.closest('[data-toggle-avail]');
+        const ed = e.target.closest('[data-edit-dish]');
+        const del = e.target.closest('[data-del-dish]');
+        if (tog) {
+          const m = state.menu.find(x => x.id === tog.dataset.toggleAvail);
+          if (m) { m.available = !m.available; saveState(); renderMenuMgmt(); }
+        } else if (ed) {
+          const m = state.menu.find(x => x.id === ed.dataset.editDish);
+          if (m) openDishModal(m);
+        } else if (del) {
+          state.menu = state.menu.filter(x => x.id !== del.dataset.delDish);
+          saveState(); renderMenuMgmt(); showToast('Dish removed');
+        }
+      });
+
+      // ========================
+      // 5. REPORTS
+      // ========================
+      function renderReports() {
+        const totalSales = state.settledBills.reduce((s, b) => s + b.grandTotal, 0);
+        const totalGst = state.settledBills.reduce((s, b) => s + b.gstAmt, 0);
+        const count = state.settledBills.length;
+        const avg = count ? totalSales / count : 0;
+
+        document.getElementById('report-kpis').innerHTML = [
+          { label: 'Total Sales', val: formatMoney(totalSales), sub: `${count} settled bills` },
+          { label: 'Avg. Bill Value', val: formatMoney(avg), sub: 'Per order' },
+          { label: 'GST Collected', val: formatMoney(totalGst), sub: `${state.settings.gstPct}% restaurant GST` },
+          { label: 'Active Tables', val: Object.values(state.tableOrders).filter(o => o.items.length > 0).length, sub: 'Currently occupied' }
+        ].map(k => `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">${k.label}</div>
+            <div class="text-xl font-bold text-slate-900 mt-1 tabular-nums">${k.val}</div>
+            <div class="text-xs text-slate-400 mt-0.5">${k.sub}</div>
+          </div>
+        `).join('');
+
+        const catTotals = {};
+        const payTotals = { UPI: 0, Cash: 0, Card: 0 };
+        state.settledBills.forEach(b => {
+          payTotals[b.paymentMode] = (payTotals[b.paymentMode] || 0) + b.grandTotal;
+          b.items.forEach(it => {
+            const c = it.category || 'Other';
+            catTotals[c] = (catTotals[c] || 0) + (it.price * it.qty);
+          });
+        });
+
+        if (chartCat) chartCat.destroy();
+        if (window.Chart) {
+          chartCat = new Chart(document.getElementById('chart-category'), {
+            type: 'bar',
+            data: {
+              labels: Object.keys(catTotals),
+              datasets: [{ label: 'Revenue', data: Object.values(catTotals), backgroundColor: '#2563eb', borderRadius: 6 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+          });
+        }
+
+        if (chartPay) chartPay.destroy();
+        if (window.Chart) {
+          chartPay = new Chart(document.getElementById('chart-payment'), {
+            type: 'doughnut',
+            data: {
+              labels: Object.keys(payTotals),
+              datasets: [{ data: Object.values(payTotals), backgroundColor: ['#2563eb', '#10b981', '#6366f1'], borderWidth: 0 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+          });
+        }
+      }
+
+      // ========================
+      // 6. SETTINGS
+      // ========================
+      function renderSettings() {
+        const s = state.settings;
+        document.getElementById('set-name').value = s.name || '';
+        document.getElementById('set-phone').value = s.phone || '';
+        document.getElementById('set-gstin').value = s.gstin || '';
+        document.getElementById('set-fssai').value = s.fssai || '';
+        document.getElementById('set-address').value = s.address || '';
+        document.getElementById('set-currency').value = s.currency || 'INR';
+        document.getElementById('set-gst').value = s.gstPct ?? 5;
+        document.getElementById('set-sc').value = s.serviceChargePct ?? 5;
+      }
+
+      document.getElementById('settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.settings = {
+          name: document.getElementById('set-name').value.trim(),
+          phone: document.getElementById('set-phone').value.trim(),
+          gstin: document.getElementById('set-gstin').value.trim(),
+          fssai: document.getElementById('set-fssai').value.trim(),
+          address: document.getElementById('set-address').value.trim(),
+          currency: document.getElementById('set-currency').value,
+          gstPct: Number(document.getElementById('set-gst').value) || 0,
+          serviceChargePct: Number(document.getElementById('set-sc').value) || 0
+        };
+        saveState(); renderHeader(); showToast('Settings saved');
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state = getDefaultState();
+        saveState();
+        renderActiveTab();
+        showToast('Sample restaurant data restored');
+        backfillDishImages();
+      });
+
+      switchTab('pos');
+      backfillDishImages();
+    })();
+  <\/script>
+</body>
+</html></script>
+
 <div id="modal-root"></div>
 
 
@@ -2305,6 +3705,7 @@ function globalFind(raw){
 }
 let gwSel = 0;
 function gwItems(){
+  if(isRestoCo()) return restGwItems();
   if(isMedCo()) return medGwItems();
   const it = [
     {sec:'Masters'},
@@ -2515,7 +3916,8 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
-  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='receipt' || activeTab==='payment');   // Billing page: full width, no side menu (use F-keys / top bar)
+  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos');
+  document.body.classList.toggle('resto-on', activeTab==='restpos');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
   if(ps.open && !(activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment')) psHide();
   if(isPlatformMode() && activeTab!=='platform' && activeTab!=='superadmins') activeTab = 'platform';
@@ -2523,6 +3925,7 @@ function render(){
     const vco = platform.companies.find(c=>c.id===currentUser.companyId);
     if(isValidityExpired(vco)){ alert('Your company validity has ended. Please contact your administrator to renew.'); const so = document.getElementById('signout-btn'); if(so){ so.click(); return; } }
   }
+  if(isRestoCo() && REST_REDIRECT[activeTab]) activeTab = 'restpos';
   if(isMedCo()){ medTabGuard(); if(MED_REDIRECT[activeTab]) activeTab = MED_REDIRECT[activeTab]; }
   reconcileProductStocks();
   renderSidebar();
@@ -2537,6 +3940,7 @@ function render(){
     focusInfo = { id: active.id, start: active.selectionStart, end: active.selectionEnd };
   }
   if(isPlatformMode()) main.innerHTML = viewPlatformTab();
+  else if(isRestoCo() && activeTab==='restpos'){ if(!document.getElementById('resto-frame')) main.innerHTML = viewResto(); }
   else if(isMedCo() && /^med/.test(activeTab)) main.innerHTML = medView();
   else if(activeTab==='dashboard') main.innerHTML = viewGateway();
   else if(activeTab==='overview') main.innerHTML = viewDashboard();
@@ -2551,6 +3955,7 @@ function render(){
   else if(activeTab==='users') main.innerHTML = isAdmin() ? viewUsers() : viewDashboard();
   else if(activeTab==='backup') main.innerHTML = isAdmin() ? viewBackup() : viewDashboard();
   if(!isPlatformMode()) attachHandlers();
+  mountResto();
   if(focusInfo){
     const el = document.getElementById(focusInfo.id);
     if(el && typeof el.focus==='function'){
@@ -6295,7 +7700,7 @@ const PLATFORM_NAV = [
   { id:'platform', label:'Companies', ic:'&#127970;' },
   { id:'superadmins', label:'Super Admins', ic:'&#128737;' },
 ];
-function navItems(){ if(!isPlatformMode() && isMedCo()) return MED_NAV.filter(it=> !it.adminOnly || isAdmin()); return isPlatformMode() ? PLATFORM_NAV : NAV_ITEMS.filter(it=> !it.adminOnly || isAdmin()); }
+function navItems(){ if(!isPlatformMode() && isRestoCo()) return REST_NAV.filter(it=> !it.adminOnly || isAdmin()); if(!isPlatformMode() && isMedCo()) return MED_NAV.filter(it=> !it.adminOnly || isAdmin()); return isPlatformMode() ? PLATFORM_NAV : NAV_ITEMS.filter(it=> !it.adminOnly || isAdmin()); }
 function renderBrand(){
   const el = document.getElementById('sb-shopname');
   const co = isPlatformMode() ? 'Platform Console' : ((state.company && state.company.name) || '');
@@ -6732,7 +8137,7 @@ function viewCompanies(){
     <div style="overflow-x:auto;"><table><thead><tr><th>Company</th><th>Status</th><th>Validity</th><th>Created</th><th></th></tr></thead><tbody>
     ${list.map(c=>{ const on = c.active!==false; return `
       <tr>
-        <td><div style="display:flex;align-items:center;gap:10px;"><span class="avatar">${esc((c.name||'?')[0].toUpperCase())}</span><strong>${esc(c.name)}</strong>${c.businessType==='medicine'?' <span style="font-size:10.5px;font-weight:700;color:#fff;background:#0f8f6b;padding:1px 7px;border-radius:9px;">Medicine</span>':''}</div></td>
+        <td><div style="display:flex;align-items:center;gap:10px;"><span class="avatar">${esc((c.name||'?')[0].toUpperCase())}</span><strong>${esc(c.name)}</strong>${c.businessType==='medicine'?' <span style="font-size:10.5px;font-weight:700;color:#fff;background:#0f8f6b;padding:1px 7px;border-radius:9px;">Medicine</span>':''}${c.businessType==='restaurant'?' <span style="font-size:10.5px;font-weight:700;color:#fff;background:#2563eb;padding:1px 7px;border-radius:9px;">Restaurant</span>':''}</div></td>
         <td><span class="pill ${on?'good':'bad'}">${on?'Active':'Suspended'}</span></td>
         <td>${validityPill(c)}${c.validUntil?`<div style="font-size:11px;color:var(--ink-soft);margin-top:3px;">till ${fmtDate(c.validUntil)}</div>`:''}</td>
         <td>${c.createdAt?fmtDate(c.createdAt):'-'}</td>
@@ -6794,7 +8199,7 @@ function checkNewUser(user, pw){
 function newCompanyModal(){
   formModal('New Company', [
     { id:'name', label:'Company name', ph:'e.g. Sharma Mobiles / City Medicos' },
-    { id:'btype', label:'Business type', type:'select', options:[['it','IT / CD / Mobility (mobile, computer, accessories)'],['medicine','Medicine / Pharmacy (batch, lot, expiry, MRP, discount %)']] },
+    { id:'btype', label:'Business type', type:'select', options:[['it','IT / CD / Mobility (mobile, computer, accessories)'],['medicine','Medicine / Pharmacy (batch, lot, expiry, MRP, discount %)'],['restaurant','Restaurant (POS billing, KOT, tables, menu)']] },
     { id:'user', label:'Company admin username', ph:'e.g. sharma' },
     { id:'pw', label:'Company admin password', ph:`Min ${MIN_PW} characters` },
     { id:'valid', label:'Valid until (optional — leave empty for no expiry)', type:'date' },
@@ -6810,10 +8215,10 @@ function newCompanyModal(){
       if((await getDoc(companyRef(id))).exists()) throw new Error('A company with this name already exists. Use a different name.');
       const st = JSON.parse(JSON.stringify(DEFAULT_STATE));
       st.company.name = name;
-      st.company.businessType = (v.btype==='medicine') ? 'medicine' : 'it';
+      st.company.businessType = (v.btype==='medicine' || v.btype==='restaurant') ? v.btype : 'it';
       st.users = [{ username:user, passHash: await hashPw(id, user, v.pw), role:'admin', owner:true, createdAt:todayISO(), createdBy:currentUser.username }];
       await setDoc(companyRef(id), st);
-      await mutatePlatform(p=>p.companies.push(Object.assign({ id, name, businessType:((v.btype==='medicine')?'medicine':'it'), createdAt:todayISO(), active:true, createdBy:currentUser.username }, v.valid ? { validUntil:v.valid } : {})));
+      await mutatePlatform(p=>p.companies.push(Object.assign({ id, name, businessType:((v.btype==='medicine' || v.btype==='restaurant')?v.btype:'it'), createdAt:todayISO(), active:true, createdBy:currentUser.username }, v.valid ? { validUntil:v.valid } : {})));
     }catch(e){ releaseUsername(user, id); throw e; }
     closeModal(); render();
   });
@@ -7129,6 +8534,40 @@ function medQtyStr(q, md){
   return String(Math.round(q*100)/100);
 }
 function isMedCo(){ return !!(state && state.company && state.company.businessType==='medicine'); }
+
+/* =========================================================
+   RESTAURANT MODULE  (business type = 'restaurant')
+   Runs the restaurant POS (tables, KOT, menu, bills) inside the
+   company workspace. Its data is stored in state.rest, so it is
+   saved to Firebase with the rest of the company's data.
+   ========================================================= */
+const REST_NAV = [
+  { id:'dashboard', label:'Dashboard',      ic:'&#9646;' },
+  { id:'restpos',   label:'Restaurant POS', ic:'&#127869;' },
+  { id:'users',     label:'Users',          ic:'&#128100;', adminOnly:true },
+  { id:'backup',    label:'Backup & Restore', ic:'&#128190;', adminOnly:true },
+  { id:'company',   label:'Company Setup',  ic:'&#9881;',   adminOnly:true },
+];
+const REST_REDIRECT = { products:1, purchase:1, sales:1, reports:1, ledger:1, imei:1, overview:1, receipt:1, payment:1 };
+function isRestoCo(){ return !!(state && state.company && state.company.businessType==='restaurant'); }
+function restGwItems(){
+  const it = [{sec:'Restaurant'}, {l:'Restaurant POS (Billing, KOT, Menu)', t:'restpos', h:'R'}];
+  if(isAdmin()) it.push({sec:'Administration'}, {l:'Company Setup', t:'company', h:'O'}, {l:'Users', t:'users', h:'S'}, {l:'Backup & Restore', t:'backup', h:'K'});
+  it.push({pad:1}, {l:'Quit', t:'quit', h:'Q'});
+  return it;
+}
+window.__restoBridge = {
+  load(){ return (state && state.rest) || null; },
+  save(o){ if(!state) return; state.rest = o; saveState(); },
+  companyName(){ return (state && state.company && state.company.name) || ''; }
+};
+function viewResto(){ return '<iframe id="resto-frame" title="Restaurant POS"></iframe>'; }
+function mountResto(){
+  const f = document.getElementById('resto-frame');
+  if(!f || f.dataset.ok) return;
+  f.dataset.ok = '1';
+  f.srcdoc = document.getElementById('resto-src').textContent.split('<\\/script').join('</script');
+}
 function medEnsure(){
   const m = state.med = state.med || {};
   ['items','batches','purchases','sales'].forEach(k=>{ if(!Array.isArray(m[k])) m[k] = []; });
@@ -8135,6 +9574,9 @@ body.home .gw-pad{ height:14px; }
   body.home #companies{ width:100%; padding-bottom:70px; max-height:none; }
   .gw-wrap{ margin:16px auto; }
 }
+
+body.resto-on #main{ padding:0 !important; max-width:none !important; overflow:hidden; display:flex; }
+body.resto-on #resto-frame{ flex:1; width:100%; height:100%; border:0; background:#f8fafc; }
 </style>
 <div id="upd-card" role="alert">
   <b>Update available</b>
