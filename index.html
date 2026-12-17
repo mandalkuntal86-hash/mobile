@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-8">
+<meta name="app-version" content="2026.12.17-9">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1457,7 +1457,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-8</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-9</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -3255,6 +3255,12 @@ function saveState(){
 }
 
 function uid(prefix){ return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+/* Search helper: ignore case and every space, slash, dot, dash etc. so "A 15", "a/15" and "A.15" all find "A15" */
+function nk(v){ return String(v==null?'':v).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,''); }
+window.bzNk = nk;
+function nTokens(q){ return String(q||'').split(/\s+/).map(nk).filter(Boolean); }
+function nHas(hay, q){ const t = nTokens(q); if(!t.length) return true; const h = nk(hay); return t.every(x=>h.includes(x)); }
+window.bzHas = nHas;
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 function fmtDate(iso){ if(!iso) return '-'; const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
 function money(n){ n = Number(n)||0; return '₹' + n.toLocaleString('en-IN',{maximumFractionDigits:2, minimumFractionDigits: (n%1!==0)?2:0}); }
@@ -3693,13 +3699,13 @@ function renderShell(){
 function globalFind(raw){
   const q = (raw||'').trim().toLowerCase();
   if(!q) return true;
-  const imeiHit = (state.imeiUnits||[]).some(u => String(u.imei||'').toLowerCase().includes(q) || String(u.customer||'').toLowerCase().includes(q));
-  const prodHit = (state.products||[]).some(p => (p.name+' '+(p.brand||'')+' '+categoryOf(p)).toLowerCase().includes(q));
+  const imeiHit = (state.imeiUnits||[]).some(u => nHas(u.imei,q) || nHas(u.customer,q));
+  const prodHit = (state.products||[]).some(p => nHas(p.name+' '+(p.brand||'')+' '+categoryOf(p), q));
   if(imeiHit && /\d{4,}/.test(q)){ imeiSearch = raw.trim(); imeiStatusFilter = 'all'; activeTab = 'imei'; render(); return true; }
   if(prodHit){ productFilter = raw.trim(); productCategoryFilter = 'all'; activeTab = 'products'; render(); return true; }
-  const custHit = customerLedgerList().some(c => c.name.toLowerCase().includes(q) || (c.phone||'').includes(q));
+  const custHit = customerLedgerList().some(c => nHas(c.name,q) || nHas(c.phone,q));
   if(custHit){ ledgerTab = 'customer'; ledgerSearch = raw.trim(); activeTab = 'ledger'; render(); return true; }
-  const suppHit = supplierLedgerList().some(s => s.name.toLowerCase().includes(q) || (s.phone||'').includes(q));
+  const suppHit = supplierLedgerList().some(s => nHas(s.name,q) || nHas(s.phone,q));
   if(suppHit){ ledgerTab = 'supplier'; ledgerSearch = raw.trim(); activeTab = 'ledger'; render(); return true; }
   if(imeiHit){ imeiSearch = raw.trim(); imeiStatusFilter = 'all'; activeTab = 'imei'; render(); return true; }
   return false;
@@ -4447,7 +4453,7 @@ function viewCompany(){
 let productFilter = '';
 let productCategoryFilter = 'all';
 function viewProducts(){
-  let list = state.products.filter(p => !productFilter || (p.name+' '+p.brand+' '+categoryOf(p)).toLowerCase().includes(productFilter.toLowerCase()));
+  let list = state.products.filter(p => !productFilter || nHas(p.name+' '+p.brand+' '+categoryOf(p), productFilter));
   if(productCategoryFilter!=='all') list = list.filter(p=> categoryOf(p)===productCategoryFilter);
   const cats = allCategories();
   return `
@@ -4561,7 +4567,7 @@ function imeiUnitsFiltered(){
   if(imeiStatusFilter!=='all') list = list.filter(u=>u.status===imeiStatusFilter);
   if(imeiSearch.trim()){
     const q = imeiSearch.trim().toLowerCase();
-    list = list.filter(u => u.imei.toLowerCase().includes(q) || (u.productName||'').toLowerCase().includes(q) || (u.customer||'').toLowerCase().includes(q));
+    list = list.filter(u => nHas(u.imei,q) || nHas(u.productName,q) || nHas(u.customer,q));
   }
   return list.sort((a,b)=> (b.saleDate||b.purchaseDate||'').localeCompare(a.saleDate||a.purchaseDate||''));
 }
@@ -4754,7 +4760,7 @@ function viewSales(){
     <div class="vch-bar" style="margin-bottom:10px;"><button class="btn sm primary" data-action="sa-toggle-bills">&larr; Back to billing</button></div>
     <div class="card">
       <h2>Saved Bills (${recent.length})</h2>
-      ${recent.length>0?`<input type="text" id="sb-search" placeholder="Search by invoice no., customer or date..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value.toLowerCase().trim();document.querySelectorAll('#saved-bills-body tr').forEach(function(r){r.style.display=(!q||r.textContent.toLowerCase().indexOf(q)>-1)?'':'none';});">`:''}
+      ${recent.length>0?`<input type="text" id="sb-search" placeholder="Search by invoice no., customer or date..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value;document.querySelectorAll('#saved-bills-body tr').forEach(function(r){r.style.display=bzHas(r.textContent,q)?'':'none';});">`:''}
       ${recent.length===0? emptyState('No bills yet','Bills you create will be listed here.') : `
       <div style="max-height:70vh;overflow:auto;"><table><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody id="saved-bills-body">
       ${recent.map(s=>`<tr><td>${fmtDate(s.date)}</td><td class="num">${s.invoiceNo}</td><td>${esc(s.customer||'Walk-in')}</td><td class="num">${money(s.total)}</td><td class="num">${money(s.paid)}</td><td>${dueStatusPill(effectiveSaleDue(s))}</td><td style="text-align:right; white-space:nowrap;">
@@ -4870,7 +4876,7 @@ function viewLedger(){
   let list = ledgerTab==='customer' ? customerLedgerList() : supplierLedgerList();
   if(ledgerSearch.trim()){
     const q = ledgerSearch.trim().toLowerCase();
-    list = list.filter(c => c.name.toLowerCase().includes(q) || (c.phone||'').includes(q));
+    list = list.filter(c => nHas(c.name,q) || nHas(c.phone,q));
   }
   const totalDue = list.reduce((a,c)=>a+Math.max(c.due,0),0);
   return `
@@ -7003,29 +7009,29 @@ function psEl(){
 }
 function psMatches(){
   const q = ps.query.trim().toLowerCase();
-  const toks = q ? q.split(/\s+/) : [];
+  const toks = nTokens(q), nq = nk(q);
   let list = state.products.filter(p=>{
     if(!toks.length) return true;
-    const hay = (p.name+' '+(p.brand||'')+' '+(p.category||'')+' '+(p.hsn||'')).toLowerCase();
+    const hay = nk(p.name+' '+(p.brand||'')+' '+(p.category||'')+' '+(p.hsn||''));
     return toks.every(t=> hay.includes(t));
   });
-  const rank = p=>{ const n = p.name.toLowerCase(); return !q ? 3 : n===q ? 0 : n.startsWith(q) ? 1 : 2; };
+  const rank = p=>{ const n = nk(p.name); return !nq ? 3 : n===nq ? 0 : n.startsWith(nq) ? 1 : 2; };
   list.sort((a,b)=> rank(a)-rank(b) || a.name.localeCompare(b.name));
   return { inStock:list.filter(p=>(Number(p.stock)||0)>0), out:list.filter(p=>(Number(p.stock)||0)<=0) };
 }
 function psPartyList(){
   const q = ps.query.trim().toLowerCase();
-  const toks = q ? q.split(/\s+/) : [];
+  const toks = nTokens(q), nq = nk(q);
   const isC = ps.kind==='customer';
   let rows = (isC ? customerLedgerList().filter(c=>c.key!=='walk-in') : supplierLedgerList())
     .filter(c=>{
       if(!toks.length) return true;
-      const hay = ((c.name||'')+' '+(c.phone||'')+' '+(c.address||'')).toLowerCase();
+      const hay = nk((c.name||'')+' '+(c.phone||'')+' '+(c.address||''));
       return toks.every(t=> hay.includes(t));
     });
-  const rank = c=>{ const n = (c.name||'').toLowerCase(); return !q ? 3 : n===q ? 0 : n.startsWith(q) ? 1 : 2; };
+  const rank = c=>{ const n = nk(c.name); return !nq ? 3 : n===nq ? 0 : n.startsWith(nq) ? 1 : 2; };
   rows.sort((a,b)=> rank(a)-rank(b) || (a.name||'').localeCompare(b.name||''));
-  if(isC && (!toks.length || toks.every(t=> 'walk-in customer'.includes(t)))) rows.unshift({ walk:true, name:'WALK-IN CUSTOMER', phone:'', address:'', due:0 });
+  if(isC && (!toks.length || toks.every(t=> 'walkincustomer'.includes(t)))) rows.unshift({ walk:true, name:'WALK-IN CUSTOMER', phone:'', address:'', due:0 });
   return rows;
 }
 function psCurrent(){
@@ -8589,7 +8595,7 @@ function dbCollect(){
 function dbRows(){
   const r = dbRange(), q = dbQ.trim().toLowerCase();
   return dbCollect().filter(e=> e.date>=r.from && e.date<=r.to && (dbType==='all' || e.type===dbType) &&
-      (!q || (e.no+' '+e.party+' '+e.type+' '+e.mode+' '+e.note).toLowerCase().includes(q)))
+      (!q || nHas(e.no+' '+e.party+' '+e.type+' '+e.mode+' '+e.note, q)))
     .sort((a,b)=> a.date.localeCompare(b.date));
 }
 function dbResults(){
@@ -8927,7 +8933,7 @@ function medViewStock(){
   if(medStockTab==='meds'){
     const list = [...m.items].sort((a,b)=> a.name.localeCompare(b.name));
     body = list.length===0 ? emptyState('No medicines yet','Click "+ Add Medicine", or just add stock from Purchase / Batch Entry (new medicines are created automatically).') : `
-    <input type="text" placeholder="Search medicine, salt, manufacturer..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value.toLowerCase().trim();document.querySelectorAll('#med-list-body tr').forEach(function(r){r.style.display=(!q||r.textContent.toLowerCase().indexOf(q)>-1)?'':'none';});">
+    <input type="text" placeholder="Search medicine, salt, manufacturer..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value;document.querySelectorAll('#med-list-body tr').forEach(function(r){r.style.display=bzHas(r.textContent,q)?'':'none';});">
     <div style="max-height:70vh;overflow:auto;"><table><thead><tr><th>Medicine</th><th>Pack</th><th>Schedule</th><th class="num">GST</th><th class="num">MRP</th><th class="num">Stock</th><th>Nearest exp.</th><th></th></tr></thead><tbody id="med-list-body">
     ${list.map(x=>{ const s = medStockOf(x.id, mp); const nb = medBatchesFor(x.id).length; const lowF = (Number(x.minStock)||0)>0 && s.sellable <= Number(x.minStock);
       return `<tr><td><strong>${esc(x.name)}</strong>${x.generic?`<div style="font-size:11px;color:var(--ink-soft);">${esc(x.generic)}</div>`:''}${x.mfr?`<div style="font-size:11px;color:var(--ink-soft);">${esc(x.mfr)}</div>`:''}</td>
@@ -9243,7 +9249,7 @@ function medViewBills(){
   return `<div class="pagehead"><div><h1>Saved Bills</h1><div class="desc">Print, receive pending payments or delete (stock is restored automatically)</div></div></div>
   <div class="kpis">${medKpi('Bills', list.length)}${medKpi('Total sales', money(list.reduce((a,s)=>a+s.total,0)),'info')}${medKpi('Pending dues', money(dues), dues?'bad':'good')}</div>
   <div class="card">${list.length===0 ? emptyState('No bills yet','Bills you create will be listed here.') : `
-    <input type="text" placeholder="Search by invoice, customer, phone, medicine or date..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value.toLowerCase().trim();document.querySelectorAll('#med-bills-body tr').forEach(function(r){r.style.display=(!q||r.textContent.toLowerCase().indexOf(q)>-1)?'':'none';});">
+    <input type="text" placeholder="Search by invoice, customer, phone, medicine or date..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value;document.querySelectorAll('#med-bills-body tr').forEach(function(r){r.style.display=bzHas(r.textContent,q)?'':'none';});">
     <div style="max-height:72vh;overflow:auto;"><table><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Medicines</th><th class="num">Total</th><th class="num">Paid</th><th>Status</th><th></th></tr></thead><tbody id="med-bills-body">
     ${list.map(s=>`<tr><td>${fmtDate(s.date)}</td><td class="num">${esc(s.invoiceNo)}</td><td>${esc(s.customer||'Walk-in')}${s.phone?`<div style="font-size:11px;color:var(--ink-soft);">${esc(s.phone)}</div>`:''}</td>
       <td style="font-size:12px;">${s.items.map(it=>esc(it.name)).join(', ')}</td><td class="num">${money(s.total)}</td><td class="num">${money(s.paid)}</td><td>${dueStatusPill(medSaleDue(s))}</td>
@@ -9551,7 +9557,7 @@ function medField(f, el, type){
       if(type!=='change') { d.items[i].query = v; return; }
       const r = d.items[i], q = v.trim().toLowerCase(), items = medEnsure().items;
       let md = items.find(x=>x.name.toLowerCase()===q);
-      if(!md && q){ const c = items.filter(x=>x.name.toLowerCase().includes(q)); if(c.length===1) md = c[0]; }
+      if(!md && q){ const c = items.filter(x=>nHas(x.name,q)); if(c.length===1) md = c[0]; }
       if(md) medApplyMed(r, md); else { r.medId=''; r.batchId=''; r.query = v; }
       render(); break; }
     case 'b-batch': { if(type!=='change') return; const r = d.items[i], b = medBatchById(v), md = medById(r.medId); r.batchId = v; if(b){ r.mrp = (r.loose && md && md.perPack>1) ? r2(b.mrp/md.perPack) : b.mrp; } render(); break; }
