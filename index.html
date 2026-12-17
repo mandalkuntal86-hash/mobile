@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-2">
+<meta name="app-version" content="2026.12.17-4">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1384,6 +1384,40 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
   body.home .gw-pad{ height:6px; }
 }
 </style>
+<style>
+.vch{background:#fff;border:1px solid #b9d3e8;border-radius:4px;margin:-6px -4px 0;font-size:13.5px;color:#10202e}
+.vch-title{background:#0369a1;color:#fff;font-weight:700;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.vch-link{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:5px;padding:3px 10px;font:600 12px inherit;cursor:pointer}
+.vch-body{padding:10px 14px 6px}
+.vch-pill{display:inline-block;background:#0369a1;color:#fff;font-weight:700;padding:3px 22px;margin-bottom:8px}
+.vch-top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.vch-party{flex:1 1 520px;max-width:640px}.vch-meta{flex:0 0 260px}
+.vch-r{display:grid;grid-template-columns:140px 14px 1fr;align-items:center;gap:4px;margin-bottom:5px}
+.vch-r input,.vch-r select{padding:4px 8px;border:1px solid #cbd5e1;border-radius:3px;font:inherit;min-width:0}
+#sa-customer{background:#fff3c4;border-color:#e6c24d;font-weight:700;text-transform:uppercase}
+.vch-r i{color:#4a6076}.vch-r em{font-style:normal}
+.vch-walk{background:#eaf3fb;border-left:3px solid #7fb3d9;padding:6px 10px;margin:6px 0}
+.vch-wh{font-weight:600;margin-bottom:4px}.vch-wh i{font-weight:400;color:#4a6076}
+.vch-wg{display:grid;grid-template-columns:70px 1fr;gap:5px 8px;align-items:center}
+.vch-wg input{padding:4px 8px;border:1px solid #cbd5e1;border-radius:3px;font:inherit;min-width:0}
+.vch .itemhead{background:#d9ecfa;border-top:1px solid #8fbfe0;border-bottom:1px solid #8fbfe0;color:#10202e;font-size:12.5px;font-weight:700;text-transform:none;padding:5px 6px;margin:6px 0 0}
+.vch .itemrow{padding:4px 6px;margin:0;background:#fff8e1;border-bottom:1px solid #f1e3b0}
+.vch .itemrow input{padding:5px 8px}
+.vch-foot{display:flex;justify-content:flex-end;border-top:1px solid #b9d3e8;padding-top:8px}
+.vch-tot{width:300px;max-width:100%;font-size:12.5px}
+.vch-tot .vch-r{margin-bottom:2px}.vch-tot .vch-r input,.vch-tot .vch-r select{padding:2px 6px;height:24px;font-size:12.5px}
+.vch-tot input,.vch-tot select{height:26px!important;padding:2px 6px!important;min-height:0!important;line-height:1.2!important;font-size:12.5px!important}
+.vch-tot .vch-r input#sa-discount{width:90px;justify-self:end}
+.vch-pay{grid-column:2;display:flex;gap:4px}.vch-pay input{width:70px}.vch-pay select{flex:1;min-width:0}
+.vch-foot{padding-top:4px!important}
+.vch-tot .vch-r{grid-template-columns:80px 1fr}
+.vch-tot .vch-r .l{grid-column:1}.vch-tot .vch-r em{text-align:right;grid-column:2}
+.vch-tot .vch-r.big em{font-weight:800;font-size:14px}
+.vch-tot .due{color:#15803d;font-weight:700}
+.vch-keys{background:#e8f2fa;border-top:1px solid #b9d3e8;padding:6px 14px;font-size:12px;color:#2b4257}
+@media (min-width:761px){.vch .itemrow,.vch .itemhead{grid-template-columns:3fr .8fr 1fr 1fr 30px}}
+@media (max-width:760px){.vch-r{grid-template-columns:110px 12px 1fr}.vch-meta{flex-basis:100%}.vch-tot .vch-r{grid-template-columns:1fr 130px}}
+</style>
 </head>
 
 <body>
@@ -1421,7 +1455,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <b class="brand" id="sb-shopname">Billzen</b>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-2</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-4</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -2462,6 +2496,7 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
+  if(activeTab!=='sales') saleShowBills = false;
   if(ps.open && !(activeTab==='sales' || activeTab==='purchase')) psHide();
   if(isPlatformMode() && activeTab!=='platform' && activeTab!=='superadmins') activeTab = 'platform';
   if(currentUser && !currentUser.superAdmin && currentUser.companyId){
@@ -3277,6 +3312,7 @@ function purchaseItemRow(it,i){
    SALES / BILLING
    ========================================================= */
 let saleItems = [];
+let saleShowBills = false;   // billing page shows the voucher; Saved Bills opens only on demand
 let saleCustomerDraft = { name:'', phone:'', address:'', paid:'', date:'', invoiceNo:'', discount:'', mode:'Cash' };
 function viewSales(){
   if(saleItems.length===0) saleItems = [{ productId:'', qty:1, price:0, imeiUnitIds:[], query:'' }];
@@ -3285,37 +3321,8 @@ function viewSales(){
   if(!saleCustomerDraft.mode) saleCustomerDraft.mode = 'Cash';
   const recent = [...state.sales].sort((a,b)=> b.date.localeCompare(a.date) || b.invoiceNo.localeCompare(a.invoiceNo));
   const subtotal = saleItems.reduce((a,it)=> a + (Number(it.qty)||0)*(Number(it.price)||0), 0);
-  return `
-    <div class="pagehead"><div><h1>Billing / Sale</h1><div class="desc">Create a new customer bill</div></div></div>
-    <div class="card">
-      <div class="grid cols-3">
-        <div class="field"><label>Customer Name</label><input type="text" id="sa-customer" value="${esc(saleCustomerDraft.name)}" placeholder="Walk-in customer" autocomplete="off"></div>
-        <div class="field"><label>Phone Number</label><input type="tel" id="sa-phone" list="sa-phone-list" value="${esc(saleCustomerDraft.phone)}" autocomplete="off"></div>
-        <div class="field"><label>Bill Date</label><input type="date" id="sa-date" value="${saleCustomerDraft.date}"></div>
-      </div>
-      <div class="field"><label>Customer Address (optional, for GST invoice)</label><input type="text" id="sa-address" value="${esc(saleCustomerDraft.address)}" placeholder="e.g. Bagdah, North 24 Parganas"></div>
-      <datalist id="sa-customer-list">${customerLedgerList().filter(c=>c.key!=='walk-in').map(c=>`<option value="${esc(c.name)}">${c.phone?esc(c.phone):''}</option>`).join('')}</datalist>
-      <datalist id="sa-phone-list">${customerLedgerList().filter(c=>c.key!=='walk-in' && c.phone).map(c=>`<option value="${esc(c.phone)}">${esc(c.name)}</option>`).join('')}</datalist>
-      <div class="imei-hint" style="margin:-8px 0 12px 0;">Start typing to pick an existing customer, or just type a new name/phone — it'll be added to your Customer Ledger automatically when you save this bill.</div>
-      <div class="field"><label>Invoice #</label><input type="text" id="sa-invno" value="${esc(saleCustomerDraft.invoiceNo)}" style="max-width:200px;"></div>
-      <h3 style="margin-top:8px;">Items</h3>
-      <div class="itemhead"><div>Product</div><div>Qty</div><div>Price ea.</div><div>Line total</div><div></div></div>
-      <div id="sale-item-rows">${saleItems.map((it,i)=>saleItemRow(it,i)).join('')}</div>
-      <button class="btn sm ghost" data-action="sa-add-row" style="margin-top:4px;">+ Add item</button>
-
-      <div class="grid cols-4" style="margin-top:16px;">
-        <div class="field"><label>Discount (₹)</label><input type="number" id="sa-discount" value="${esc(saleCustomerDraft.discount)}" placeholder="0"></div>
-        <div class="field"><label>Amount Paid (₹)</label><input type="number" id="sa-paid" value="${esc(saleCustomerDraft.paid)}" placeholder="0"></div>
-        <div class="field"><label>Payment Mode</label>
-          <select id="sa-mode">${['Cash','UPI','Card','Credit / Due'].map(m=>`<option ${saleCustomerDraft.mode===m?'selected':''}>${m}</option>`).join('')}</select>
-        </div>
-        <div style="align-self:end; text-align:right; padding-bottom:8px;">
-          <div style="font-size:12px;color:var(--ink-soft)">Subtotal</div>
-          <div class="num" style="font-size:20px;font-weight:700;">${money(subtotal)}</div>
-        </div>
-      </div>
-      <button class="btn primary" data-action="save-sale">Generate Bill</button>
-    </div>
+  if(saleShowBills) return `
+    <div class="vch-bar" style="margin-bottom:10px;"><button class="btn sm primary" data-action="sa-toggle-bills">&larr; Back to billing</button></div>
     <div class="card">
       <h2>Saved Bills (${recent.length})</h2>
       ${recent.length>0?`<input type="text" id="sb-search" placeholder="Search by invoice no., customer or date..." autocomplete="off" style="margin-bottom:10px;" oninput="var q=this.value.toLowerCase().trim();document.querySelectorAll('#saved-bills-body tr').forEach(function(r){r.style.display=(!q||r.textContent.toLowerCase().indexOf(q)>-1)?'':'none';});">`:''}
@@ -3328,6 +3335,51 @@ function viewSales(){
       </td></tr>`).join('')}
       </tbody></table></div>`}
     </div>
+  `;
+  const paidN = Number(saleCustomerDraft.paid)||0, discN = Number(saleCustomerDraft.discount)||0;
+  const billTotal = Math.max(0, subtotal - discN);
+  const _ck = (saleCustomerDraft.phone||saleCustomerDraft.name||'').trim().toLowerCase();
+  const _led = _ck ? customerLedgerList().find(c=>c.key===_ck) : null;
+  const curBal = _led ? (Number(_led.due)||0) : 0;
+  const shop = (document.getElementById('sb-shopname')||{}).textContent || '';
+  return `
+  <div class="vch">
+    <div class="vch-title"><span>Sales Voucher Creation</span><span>${esc(shop)}</span>
+      <button type="button" class="vch-link" data-action="sa-toggle-bills">Saved Bills (${recent.length})</button></div>
+    <div class="vch-body">
+      <span class="vch-pill">Sales</span>
+      <div class="vch-top">
+        <div class="vch-party">
+          <div class="vch-r"><b>Party A/c name</b><span>:</span><input type="text" id="sa-customer" value="${esc(saleCustomerDraft.name)}" placeholder="WALK-IN CUSTOMER" autocomplete="off"></div>
+          <div class="vch-r"><i>Current balance</i><span>:</span><em class="num">${money(curBal)}</em></div>
+          <div class="vch-walk"><div class="vch-wh">Walk-in / customer details <i>(optional — prints on the bill)</i></div>
+            <div class="vch-wg">
+              <label>Mobile</label><input type="tel" id="sa-phone" value="${esc(saleCustomerDraft.phone)}" autocomplete="off">
+              <label>Address</label><input type="text" id="sa-address" value="${esc(saleCustomerDraft.address)}" placeholder="e.g. Bagdah, North 24 Parganas" autocomplete="off">
+            </div></div>
+        </div>
+        <div class="vch-meta">
+          <div class="vch-r"><b>Date</b><span>:</span><input type="date" id="sa-date" value="${saleCustomerDraft.date}"></div>
+          <div class="vch-r"><b>Invoice #</b><span>:</span><input type="text" id="sa-invno" value="${esc(saleCustomerDraft.invoiceNo)}"></div>
+        </div>
+      </div>
+      <datalist id="sa-customer-list"></datalist><datalist id="sa-phone-list"></datalist>
+      <div class="itemhead"><div>Name of Item</div><div>Quantity</div><div>Rate</div><div>Amount</div><div></div></div>
+      <div id="sale-item-rows">${saleItems.map((it,i)=>saleItemRow(it,i)).join('')}</div>
+      <button class="btn sm ghost" data-action="sa-add-row" style="margin:4px 0 10px;">+ Add item (Alt+I)</button>
+      <div class="vch-foot">
+        <div class="vch-tot">
+          <div class="vch-r"><span class="l">Sub Total</span><em class="num" id="sa-subtotal">${money(subtotal)}</em></div>
+          <div class="vch-r"><span class="l"><b>Less</b> <i>₹</i></span><input type="number" id="sa-discount" value="${esc(saleCustomerDraft.discount)}" placeholder="0"></div>
+          <div class="vch-r big"><span class="l"><b>Bill Total</b></span><em class="num" id="sa-billtotal">${money(billTotal)}</em></div>
+          <div class="vch-r"><span class="l"><b>Received</b></span><span class="vch-pay"><input type="number" id="sa-paid" value="${esc(saleCustomerDraft.paid)}" placeholder="0"><select id="sa-mode">${['Cash','UPI','Card','Credit / Due'].map(m=>`<option ${saleCustomerDraft.mode===m?'selected':''}>${m}</option>`).join('')}</select></span></div>
+          <div class="vch-r"><span class="l due"><b>Due</b></span><em class="num due" id="sa-due">${money(Math.max(0,billTotal-paidN))}</em></div>
+          <button class="btn sm primary" data-action="save-sale" style="margin-top:4px;float:right;padding:5px 16px;">Generate Bill (Ctrl+A)</button>
+        </div>
+      </div>
+    </div>
+    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+C</b> new item / party &nbsp; <b>Alt+I</b> add item &nbsp; <b>Alt+S</b> item history &nbsp; <b>Ctrl+A</b> save bill &nbsp; <b>Esc</b> back</div>
+  </div>
   `;
 }
 function saleItemRow(it,i){
@@ -5167,7 +5219,7 @@ function attachHandlers(){
   if(saCustomerInp) saCustomerInp.addEventListener('input', e=> saleCustomerDraft.name = e.target.value);
   if(saPhoneInp) saPhoneInp.addEventListener('input', e=> saleCustomerDraft.phone = e.target.value);
   if(saAddressInp) saAddressInp.addEventListener('input', e=> saleCustomerDraft.address = e.target.value);
-  if(saPaidInp) saPaidInp.addEventListener('input', e=> saleCustomerDraft.paid = e.target.value);
+  if(saPaidInp) saPaidInp.addEventListener('input', e=>{ saleCustomerDraft.paid = e.target.value; syncSaleTotalsOnly(); });
   if(saCustomerInp) saCustomerInp.addEventListener('change', e=>{
     const match = customerLedgerList().find(c=> c.key!=='walk-in' && c.name.toLowerCase()===e.target.value.trim().toLowerCase());
     if(match) fillFromCustomer(match);
@@ -5182,7 +5234,7 @@ function attachHandlers(){
   const saModeInp = main.querySelector('#sa-mode');
   if(saDateInp) saDateInp.addEventListener('input', e=> saleCustomerDraft.date = e.target.value);
   if(saInvnoInp) saInvnoInp.addEventListener('input', e=> saleCustomerDraft.invoiceNo = e.target.value);
-  if(saDiscountInp) saDiscountInp.addEventListener('input', e=> saleCustomerDraft.discount = e.target.value);
+  if(saDiscountInp) saDiscountInp.addEventListener('input', e=>{ saleCustomerDraft.discount = e.target.value; syncSaleTotalsOnly(); });
   if(saModeInp) saModeInp.addEventListener('change', e=> saleCustomerDraft.mode = e.target.value);
   main.querySelectorAll('[data-action="print-sale"]').forEach(b=>b.addEventListener('click', ()=> printInvoice(b.dataset.id)));
   main.querySelectorAll('[data-action="wa-sale"]').forEach(b=>b.addEventListener('click', ()=> sendBillWhatsApp(b.dataset.id)));
@@ -5264,12 +5316,14 @@ function syncPurchaseTotalsOnly(){
 }
 function syncSaleTotalsOnly(){
   document.querySelectorAll('#sale-item-rows .itemrow').forEach((row,i)=>{
-    row.children[3].textContent = money((Number(saleItems[i].qty)||0)*(Number(saleItems[i].price)||0));
+    if(saleItems[i]) row.children[3].textContent = money((Number(saleItems[i].qty)||0)*(Number(saleItems[i].price)||0));
   });
   const subtotal = saleItems.reduce((a,it)=> a + (Number(it.qty)||0)*(Number(it.price)||0), 0);
-  const paidInput = document.getElementById('sa-paid');
-  const totalEl = document.querySelector('#main .grid.cols-4 .num[style*="20px"]');
-  if(totalEl) totalEl.textContent = money(subtotal);
+  const disc = Number((document.getElementById('sa-discount')||{}).value)||0;
+  const paid = Number((document.getElementById('sa-paid')||{}).value)||0;
+  const bt = Math.max(0, subtotal - disc);
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=money(v); };
+  set('sa-subtotal',subtotal); set('sa-billtotal',bt); set('sa-due',Math.max(0,bt-paid));
 }
 
 function doSavePurchase(){
@@ -7819,6 +7873,8 @@ function medField(f, el, type){
   ['main','modal-root'].forEach(id=>{ const n = document.getElementById(id); if(!n) return; n.addEventListener('click', click); n.addEventListener('input', field); n.addEventListener('change', field); });
 })();
 
+
+document.addEventListener('click',function(e){ const b=e.target.closest&&e.target.closest('[data-action="sa-toggle-bills"]'); if(!b) return; e.preventDefault(); saleShowBills=!saleShowBills; render(); });
 </script>
 
 <style>
