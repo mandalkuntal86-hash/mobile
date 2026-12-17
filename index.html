@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-7">
+<meta name="app-version" content="2026.12.17-8">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1456,7 +1456,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <b class="brand" id="sb-shopname">Billzen</b>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-7</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-8</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -1468,6 +1468,8 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <button type="button" data-go="dashboard"><kbd>Esc</kbd>: Gateway</button>
       <button type="button" data-go="sales"><kbd>F8</kbd>: New Sale</button>
       <button type="button" data-go="purchase"><kbd>F9</kbd>: New Purchase</button>
+      <button type="button" data-go="receipt"><kbd>Alt+R</kbd>: Receipt</button>
+      <button type="button" data-go="payment"><kbd>Alt+P</kbd>: Payment</button>
       <button type="button" data-go="products"><kbd>F4</kbd>: Stock</button>
       <button type="button" data-go="ledger"><kbd>F5</kbd>: Ledger</button>
       <button type="button" data-go="reports"><kbd>F7</kbd>: Reports</button>
@@ -2183,6 +2185,8 @@ const NAV_ITEMS = [
   { id:'dashboard', label:'Dashboard', ic:'&#9646;' },
   { id:'sales', label:'Billing / Sale', ic:'&#128179;' },
   { id:'purchase', label:'Purchase Entry', ic:'&#128230;' },
+  { id:'receipt', label:'Receipt (from customer)', ic:'&#128176;' },
+  { id:'payment', label:'Payment (to supplier)', ic:'&#128184;' },
   { id:'products', label:'Products & Stock', ic:'&#128241;' },
   { id:'imei', label:'IMEI/SL No. Tracking', ic:'&#128270;' },
   { id:'ledger', label:'Customer Ledger', ic:'&#128218;' },
@@ -2295,6 +2299,7 @@ function gwItems(){
     {l:'Products & Stock', t:'products', h:'P'}, {l:'Customers & Suppliers', t:'ledger', h:'C'},
     {sec:'Transactions'},
     {l:'Billing / Sale', t:'sales', h:'B'}, {l:'Purchase Entry', t:'purchase', h:'U'},
+    {l:'Receipt', t:'receipt', h:'E'}, {l:'Payment', t:'payment', h:'Y'},
     {sec:'Utilities'},
     {l:'IMEI/SL No. Tracking', t:'imei', h:'I'}
   ];
@@ -2331,7 +2336,7 @@ function gwRun(t){
   const modalOpen = ()=> document.getElementById('modal-root').innerHTML.trim()!=='';
   function helpModal(){
     const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Customer / Supplier Ledger'],['F6','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
-      ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+L','Party statement of the selected customer / supplier (Billing / Purchase)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
+      ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+R','Receipt voucher (money received from a customer)'],['Alt+P','Payment voucher (money paid to a supplier)'],['Alt+L','Party statement of the selected customer / supplier (Billing / Purchase)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
       ['\u2191 \u2193','Move in the Gateway menu'],['Enter / letter','Open the highlighted Gateway item / the highlighted letter']];
     openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Keyboard Shortcuts</h2><button class="modal-close" data-close="modal">&times;</button></div>
       <table><tbody>${rows.map(r=>`<tr><th style="width:120px">${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table></div></div>`);
@@ -2498,9 +2503,9 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
-  document.body.classList.toggle('no-side', activeTab==='sales');   // Billing page: full width, no side menu (use F-keys / top bar)
+  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='receipt' || activeTab==='payment');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
-  if(ps.open && !(activeTab==='sales' || activeTab==='purchase')) psHide();
+  if(ps.open && !(activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment')) psHide();
   if(isPlatformMode() && activeTab!=='platform' && activeTab!=='superadmins') activeTab = 'platform';
   if(currentUser && !currentUser.superAdmin && currentUser.companyId){
     const vco = platform.companies.find(c=>c.id===currentUser.companyId);
@@ -2527,6 +2532,7 @@ function render(){
   else if(activeTab==='products') main.innerHTML = viewProducts();
   else if(activeTab==='purchase') main.innerHTML = viewPurchase();
   else if(activeTab==='sales') main.innerHTML = viewSales();
+  else if(activeTab==='receipt' || activeTab==='payment') main.innerHTML = viewVoucherPay(activeTab);
   else if(activeTab==='imei') main.innerHTML = viewImei();
   else if(activeTab==='ledger') main.innerHTML = viewLedger();
   else if(activeTab==='reports') main.innerHTML = viewReports();
@@ -5549,11 +5555,11 @@ function closeModal(){ modalReturn = null; psNewCtx = null; if(typeof medPageSty
    ========================================================= */
 let psNewCtx = null;   // remembers which item row asked for a new product (Alt+C)
 const ps = { open:false, kind:'', i:0, input:null, query:'', tab:'in', idx:0, moved:false, rates:null };
-const PS_SELECTOR = '.sa-product, .pu-product, #sa-customer, #sa-phone, #pu-supplier';
+const PS_SELECTOR = '.sa-product, .pu-product, #sa-customer, #sa-phone, #pu-supplier, #rc-party, #py-party';
 function psKindOf(el){
   if(el.classList.contains('sa-product')) return 'sale';
   if(el.classList.contains('pu-product')) return 'purchase';
-  return (el.id==='sa-customer' || el.id==='sa-phone') ? 'customer' : 'supplier';
+  return (el.id==='sa-customer' || el.id==='sa-phone' || el.id==='rc-party') ? 'customer' : 'supplier';
 }
 const psIsParty = ()=> ps.kind==='customer' || ps.kind==='supplier';
 function psEl(){
@@ -5717,8 +5723,15 @@ function psFocusFirstItem(sel){
   if(f){ f.focus(); try{ f.select(); }catch(_){} }
 }
 function psPick(item){
-  const i = ps.i, kind = ps.kind;
+  const i = ps.i, kind = ps.kind, srcInp = ps.input;
   psHide();
+  if(srcInp && (srcInp.id==='rc-party' || srcInp.id==='py-party')){
+    const d = vpDraft[srcInp.id==='rc-party' ? 'receipt' : 'payment'];
+    d.party = item.walk ? '' : (item.name||''); d.partyKey = item.walk ? '' : (item.key||'');
+    render();
+    const amt = document.getElementById('vp-amount'); if(amt){ amt.focus(); amt.select(); }
+    return;
+  }
   if(kind==='customer'){
     const name = item.walk ? '' : item.name, phone = item.walk ? '' : (item.phone||''), address = item.walk ? '' : (item.address||'');
     const set = (id,v)=>{ const el = document.getElementById(id); if(el) el.value = v; };
@@ -7905,9 +7918,9 @@ document.addEventListener('click',function(e){ const b=e.target.closest&&e.targe
 
 /* Alt+L on Billing / Purchase: open the statement (ledger) of the party currently selected */
 function openVoucherPartyStatement(){
-  const isSale = activeTab==='sales';
+  const isSale = activeTab==='sales' || activeTab==='receipt';
   const g = id => ((document.getElementById(id)||{}).value||'').trim();
-  const name = g(isSale?'sa-customer':'pu-supplier'), phone = isSale ? g('sa-phone') : '';
+  const name = g(activeTab==='sales'?'sa-customer':activeTab==='receipt'?'rc-party':activeTab==='payment'?'py-party':'pu-supplier'), phone = activeTab==='sales' ? g('sa-phone') : '';
   if(!name && !phone){ alert('Select a party first, then press Alt+L to see the statement.'); return; }
   let hit;
   if(isSale){
@@ -7922,12 +7935,119 @@ function openVoucherPartyStatement(){
 }
 document.addEventListener('keydown', function(e){
   if(!e.altKey || e.ctrlKey || e.metaKey || e.key.toLowerCase()!=='l') return;
-  if(activeTab!=='sales' && activeTab!=='purchase') return;
+  if(!['sales','purchase','receipt','payment'].includes(activeTab)) return;
   if(document.getElementById('app').style.display==='none') return;
   if(document.getElementById('modal-root').innerHTML.trim()!=='') return;
   e.preventDefault(); e.stopImmediatePropagation();
   if(typeof psHide==='function') psHide();
   openVoucherPartyStatement();
+}, true);
+
+/* =========================================================
+   RECEIPT (from customer) & PAYMENT (to supplier) VOUCHERS
+   ========================================================= */
+const vpDraft = {
+  receipt:{ party:'', partyKey:'', date:'', ref:'', amount:'', mode:'Cash', note:'', alloc:{} },
+  payment:{ party:'', partyKey:'', date:'', ref:'', amount:'', mode:'Cash', note:'', alloc:{} }
+};
+function vpResolveParty(kind){
+  const d = vpDraft[kind], isR = kind==='receipt';
+  const name = (d.party||'').trim(); if(!name) return null;
+  const list = isR ? customerLedgerList().filter(c=>c.key!=='walk-in') : supplierLedgerList();
+  return list.find(c=>c.key===d.partyKey) || list.find(c=>(c.name||'').trim().toLowerCase()===name.toLowerCase()) || null;
+}
+function viewVoucherPay(kind){
+  const isR = kind==='receipt', d = vpDraft[kind];
+  if(!d.date) d.date = todayISO();
+  const party = vpResolveParty(kind);
+  const type = isR ? 'customer' : 'supplier';
+  let bills = [], advance = 0, bal = 0;
+  if(party){
+    const st = billStatus(type, party.key);
+    bills = st.bills.filter(b=>b.due>0.009); advance = st.advance;
+    bal = bills.reduce((a,b)=>a+b.due,0) - advance;
+  }
+  const shop = (()=>{ const n=document.getElementById('sb-shopname'); return n ? ((n.lastElementChild&&n.lastElementChild.textContent)||n.textContent.replace(/^\s*Billzen\s*/,'')) : ''; })();
+  const sumAl = Object.values(d.alloc).reduce((a,v)=>a+(Number(v)||0),0);
+  return `
+  <div class="vch">
+    <div class="vch-title"><span>${isR?'Receipt':'Payment'} Voucher Creation</span><span>${esc(shop)}</span><span></span></div>
+    <div class="vch-body">
+      <span class="vch-pill">${isR?'Receipt':'Payment'}</span>
+      <div class="vch-top">
+        <div class="vch-party">
+          <div class="vch-r"><b>${isR?'Received from':'Paid to'}</b><span>:</span><input type="text" id="${isR?'rc-party':'py-party'}" value="${esc(d.party)}" placeholder="${isR?'Select customer':'Select supplier'}" autocomplete="off"></div>
+          <div class="vch-r"><i>Current balance</i><span>:</span><em class="num" style="color:${bal>0?'var(--bad)':'inherit'}">${party?money(Math.abs(bal))+(bal>0?(isR?' Dr (to receive)':' Cr (to pay)'):bal<0?' (advance)':''):'—'}</em></div>
+          ${party && party.phone ? `<div class="vch-r"><i>Mobile</i><span>:</span><em>${esc(party.phone)}</em></div>` : ''}
+        </div>
+        <div class="vch-meta">
+          <div class="vch-r"><b>Date</b><span>:</span><input type="date" id="vp-date" value="${d.date}"></div>
+          <div class="vch-r"><b>Voucher / Ref</b><span>:</span><input type="text" id="vp-ref" value="${esc(d.ref)}" placeholder="optional"></div>
+        </div>
+      </div>
+      <div class="vch-walk" style="max-width:640px;margin-top:8px;">
+        <div class="vch-wg" style="grid-template-columns:110px 1fr;">
+          <label>Amount ₹</label><input type="number" id="vp-amount" value="${esc(d.amount)}" placeholder="0" style="font-weight:700;">
+          <label>Mode</label><select id="vp-mode">${['Cash','UPI','Card','Bank Transfer','Cheque'].map(m=>`<option ${d.mode===m?'selected':''}>${m}</option>`).join('')}</select>
+          <label>Narration</label><input type="text" id="vp-note" value="${esc(d.note)}" placeholder="optional">
+        </div>
+      </div>
+      <div class="itemhead" style="grid-template-columns:1fr 1.4fr 1fr 1fr 1.2fr;"><div>Bill date</div><div>Bill no.</div><div style="text-align:right">Bill total</div><div style="text-align:right">Pending</div><div style="text-align:right">${isR?'Receive':'Pay'} against this bill</div></div>
+      <div id="vp-bills">${
+        !party ? `<div class="imei-hint" style="padding:12px 6px;">Select a ${isR?'customer':'supplier'} to see the pending bills. Alt+C creates a new one.</div>`
+        : bills.length===0 ? `<div class="imei-hint" style="padding:12px 6px;">No pending bills for ${esc(party.name)}${advance>0?` — advance ${money(advance)} already on account`:''}. The amount will be kept as an advance.</div>`
+        : bills.map(b=>`<div class="itemrow" style="grid-template-columns:1fr 1.4fr 1fr 1fr 1.2fr;"><div>${fmtDate(b.date)}</div><div class="num">${esc(b.ref||'-')}</div><div class="num" style="text-align:right">${money(b.total)}</div><div class="num" style="text-align:right;color:var(--bad)">${money(b.due)}</div><input type="number" class="vp-bamt" data-id="${esc(b.id)}" data-due="${b.due}" value="${esc(d.alloc[b.id]||'')}" placeholder="auto" style="text-align:right"></div>`).join('')
+      }</div>
+      <div class="imei-hint" style="margin:6px 0 4px;">Leave the bill boxes empty and the amount is set against the oldest pending bills first. Type amounts to settle particular bills${sumAl>0?` — applied so far: <strong>${money(sumAl)}</strong>`:''}.</div>
+      <div class="vch-foot"><div class="vch-tot"><button class="btn sm primary" data-action="save-voucher-pay" data-kind="${kind}" style="float:right;padding:5px 18px;">Save ${isR?'Receipt':'Payment'} (Ctrl+A)</button></div></div>
+    </div>
+    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+C</b> new party &nbsp; <b>Alt+L</b> party statement &nbsp; <b>Ctrl+A</b> save &nbsp; <b>Esc</b> back</div>
+  </div>`;
+}
+document.addEventListener('input', function(e){
+  const t = e.target; if(!t || !t.id && !t.classList) return;
+  if(activeTab!=='receipt' && activeTab!=='payment') return;
+  const d = vpDraft[activeTab];
+  if(t.id==='vp-date') d.date=t.value; else if(t.id==='vp-ref') d.ref=t.value; else if(t.id==='vp-amount') d.amount=t.value;
+  else if(t.id==='vp-note') d.note=t.value;
+  else if(t.id==='rc-party' || t.id==='py-party'){ d.party=t.value; d.partyKey=''; }
+  else if(t.classList.contains('vp-bamt')){ if(t.value==='') delete d.alloc[t.dataset.id]; else d.alloc[t.dataset.id]=t.value; }
+});
+document.addEventListener('change', function(e){
+  const t = e.target; if(!t) return;
+  if(activeTab!=='receipt' && activeTab!=='payment') return;
+  const d = vpDraft[activeTab];
+  if(t.id==='vp-mode') d.mode=t.value;
+  else if(t.id==='rc-party' || t.id==='py-party'){ d.alloc={}; setTimeout(()=>{ if(!ps.open) render(); },150); }
+});
+document.addEventListener('click', function(e){
+  const b = e.target.closest && e.target.closest('[data-action="save-voucher-pay"]'); if(!b) return;
+  const kind = b.dataset.kind, isR = kind==='receipt', d = vpDraft[kind], type = isR?'customer':'supplier';
+  const party = vpResolveParty(kind);
+  if(!party){ alert('Select an existing '+(isR?'customer':'supplier')+' first (press Alt+C in the party field to create one).'); return; }
+  const amount = Number(d.amount)||0;
+  if(amount<=0){ alert('Enter the amount.'); return; }
+  const st = billStatus(type, party.key); const dueMap = {}; st.bills.forEach(x=>{ dueMap[x.id]=x.due; });
+  const allocations = [];
+  for(const id in d.alloc){ const a = Number(d.alloc[id])||0; if(a>0) allocations.push({ billId:id, amount:a }); }
+  for(const a of allocations){ if(a.amount > (dueMap[a.billId]||0)+0.009){ alert('An amount entered for a bill is more than that bill still owes.'); return; } }
+  const sumAl = allocations.reduce((s,a)=>s+a.amount,0);
+  if(sumAl > amount+0.009){ alert('Amounts applied to bills ('+money(sumAl)+') are more than the '+(isR?'receipt':'payment')+' amount ('+money(amount)+').'); return; }
+  state.payments.push({ id:uid('pay'), date:d.date||todayISO(), partyKey:party.key, partyName:party.name, partyType:type, amount, mode:d.mode, ref:(d.ref||'').trim(), note:(d.note||'').trim(), allocations, createdBy: currentUser ? currentUser.username : '' });
+  saveState();
+  vpDraft[kind] = { party:'', partyKey:'', date:'', ref:'', amount:'', mode:d.mode, note:'', alloc:{} };
+  render();
+  openModal(statementModal(type, party.key, party.name, party.phone||''));
+});
+document.addEventListener('keydown', function(e){
+  if(!e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key.toLowerCase(); if(k!=='r' && k!=='p') return;
+  if(document.getElementById('app').style.display==='none') return;
+  if(document.getElementById('modal-root').innerHTML.trim()!=='') return;
+  if(!currentUser) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  activeTab = (k==='r') ? 'receipt' : 'payment'; render();
+  const f = document.getElementById(k==='r'?'rc-party':'py-party'); if(f) f.focus();
 }, true);
 </script>
 
