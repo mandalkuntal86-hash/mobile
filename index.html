@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-10">
+<meta name="app-version" content="2026.12.17-11">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1447,6 +1447,8 @@ body #login-screen{ min-height:100vh; min-height:100dvh; width:100%; padding:0; 
 #login-screen #login-submit:hover{ background:#1c47b8; }
 #login-screen #login-submit:disabled{ opacity:.6; cursor:default; }
 #login-screen .bz-secure{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:16px; font-size:13px; color:#5b6b83; }
+#login-screen #bz-caps{ margin:-8px 0 16px; padding:8px 12px; border-radius:10px; background:#fff4d6; color:#7a4b00; font-size:13px; font-weight:600; }
+#login-screen #bz-caps[hidden]{ display:none; }
 .bz-fl{ animation:bzFloat 6s ease-in-out infinite; }
 .bz-fl2{ animation:bzFloat 5s ease-in-out -2s infinite; }
 @keyframes bzFloat{ 50%{ transform:translateY(-9px); } }
@@ -1509,6 +1511,7 @@ body #login-screen{ min-height:100vh; min-height:100dvh; width:100%; padding:0; 
       <div class="bz-field"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><input type="text" id="login-email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Enter username"></div>
       <label for="login-password">Password</label>
       <div class="bz-field"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input type="password" id="login-password" autocomplete="current-password" placeholder="Enter password"><button type="button" id="bz-eye" aria-label="Show password" aria-pressed="false" onclick="var p=document.getElementById('login-password'),s=p.type==='password';p.type=s?'text':'password';this.setAttribute('aria-pressed',s)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <div id="bz-caps" role="status" hidden>⚠ Caps Lock is ON</div>
       <button id="login-submit" type="button">Sign In</button>
       <div class="bz-secure"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Secure workspace sign-in</div>
     </div>
@@ -1517,6 +1520,9 @@ body #login-screen{ min-height:100vh; min-height:100dvh; width:100%; padding:0; 
 
 <script>
 (function(){ var p=document.getElementById('login-password'), eye=document.getElementById('bz-eye');
+  var caps=document.getElementById('bz-caps'), screen=document.getElementById('login-screen');
+  function check(e){ if(e.getModifierState) caps.hidden=!e.getModifierState('CapsLock'); }
+  ['keydown','keyup','mousedown'].forEach(function(t){ screen.addEventListener(t, check); });
   function hide(){ p.type='password'; eye.setAttribute('aria-pressed','false'); }
   document.getElementById('login-submit').addEventListener('click', hide);
   p.addEventListener('keydown', function(e){ if(e.key==='Enter') hide(); });
@@ -1530,7 +1536,7 @@ body #login-screen{ min-height:100vh; min-height:100dvh; width:100%; padding:0; 
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-10</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-11</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
