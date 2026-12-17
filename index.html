@@ -1454,6 +1454,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
   <header class="eb-header">
     <div class="topline">
       <b class="brand" id="sb-shopname">Billzen</b>
+      <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
         <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-8</button>
@@ -2269,11 +2270,22 @@ function renderShell(){
   const dates = [...(state.sales||[]), ...(state.purchases||[]), ...(state.payments||[]), ...(state.ledgerEntries||[])].map(x=>x.date).filter(Boolean).sort();
   const last = dates.length ? short(new Date(dates[dates.length-1]+'T00:00:00')) : 'No entries';
   const longDate = now.toLocaleDateString('en-GB',{ weekday:'long', day:'2-digit', month:'short', year:'numeric' });
+  if(!window.__bzLogin) window.__bzLogin = new Date();
+  const coName = state.company.name || 'My Mobile Shop';
+  const branch = state.company.branch || state.company.city || 'Main Branch';
+  const uname = currentUser ? currentUser.username : '';
+  const initials = (uname.split(/[\s._-]+/).map(w=>w[0]||'').join('').slice(0,2) || 'U').toUpperCase();
+  const roleTxt = currentUser ? (currentUser.superAdmin ? 'Super Admin' : currentUser.role==='admin' ? 'Admin' : 'Staff') : '';
+  const loginTxt = window.__bzLogin.toLocaleTimeString('en-US',{ hour:'numeric', minute:'2-digit' });
+  const hco = document.getElementById('hdr-co'); if(hco) hco.textContent = coName;
   pane.innerHTML = `
-    <div class="period"><small>CURRENT PERIOD</small><strong>${esc(period)}</strong>
-      <div class="current-date"><small>TODAY</small><strong>${esc(longDate)}</strong></div></div>
-    <div class="company-head"><span>NAME OF COMPANY</span><span>DATE OF LAST ENTRY</span></div>
-    <div class="company-row" ${isAdmin()?'data-go="company"':''}><button type="button" ${isAdmin()?'data-go="company"':''}>${esc(state.company.name || 'My Mobile Shop')}</button><time>${esc(last)}</time></div>`;
+    <div class="inf-row"><div><small>CURRENT PERIOD</small><strong class="orange">${esc(period)}</strong></div>
+      <div class="r"><small>CURRENT DATE</small><strong>${esc(longDate)}</strong></div></div>
+    <div class="inf-row"><div><small>NAME OF COMPANY</small><strong class="big">${esc(coName)}${isAdmin()?' <button type="button" class="chg" data-go="company"><b>F3:</b> Change</button>':''}</strong></div>
+      <div class="r"><small>BRANCH</small><strong class="big">${esc(branch)}</strong></div></div>
+    <div class="inf-row"><div><small>CURRENT USER</small><span class="usr"><i class="av">${esc(initials)}</i><span><strong class="big">${esc(uname)}</strong><em>${esc(roleTxt)}</em></span></span></div>
+      <div class="r"><small>LOGGED IN</small><strong class="big">${esc(loginTxt)}</strong></div></div>
+    <div class="inf-brand"><span class="mk">B</span><span><b>Billzen</b></span></div>`;
 }
 
 // Top search: jumps to the screen that has the match and pre-fills that screen's own filter.
@@ -2315,9 +2327,9 @@ function viewGateway(){
   const list = gwItems();
   const n = list.filter(x=>x.t).length;
   if(gwSel >= n) gwSel = 0;
-  return `<div class="gw"><div class="gw-title">Gateway of Billzen</div>` +
+  return `<div class="gw-wrap"><div class="gw-brandline">Billzen</div><div class="gw"><div class="gw-title">Gateway of Billzen</div>` +
     list.map(x=> x.sec ? `<div class="gw-sec">${x.sec}</div>` : x.pad ? '<div class="gw-pad"></div>' :
-      (i++, `<div class="gw-item ${i===gwSel?'on':''}" data-gw="${x.t}" data-i="${i}" data-h="${x.h||''}">${hkLabel(x.l,x.h)}</div>`)).join('') + `</div>`;
+      (i++, `<div class="gw-item ${i===gwSel?'on':''}" data-gw="${x.t}" data-i="${i}" data-h="${x.h||''}">${hkLabel(x.l,x.h)}</div>`)).join('') + `<div class="gw-hint"><kbd>\u2191</kbd><kbd>\u2193</kbd> move \u00b7 <kbd>Enter</kbd> open \u00b7 <kbd>Esc</kbd> back</div></div></div>`;
 }
 function gwRun(t){
   if(t==='quit'){ const b=document.getElementById('signout-btn'); if(b) b.click(); return; }
@@ -8064,6 +8076,65 @@ document.addEventListener('keydown', function(e){
 #upd-card button{border:0;border-radius:7px;padding:8px 14px;font:600 13px inherit;cursor:pointer}
 #upd-now{background:#0b63a8;color:#fff}
 #upd-later{background:#e8edf3;color:#1b2430}
+
+/* =====================================================================
+   HOME (Gateway) — new layout, Billzen's own colour theme kept
+   ===================================================================== */
+body.home .pagebar, body.home #val-banner:empty{ display:none; }
+body.home #sidebar{ display:none; }
+body.home .eb-header .topline{ position:relative; gap:12px; }
+body.home .co-chip{ display:none; }
+.hdr-co{ display:none; }
+body.home .hdr-co{ display:block; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); color:#fff; font-weight:700; font-size:15px; text-transform:uppercase; letter-spacing:.03em; pointer-events:none; max-width:26vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.home .eb-header .find{ order:5; width:min(330px,26vw); margin:0 0 0 auto; }
+body.home .top-actions{ margin-left:0; order:6; }
+
+/* left info panel */
+body.home #companies{ display:block; background:#fff; border-right:1px solid var(--line); width:50%; max-width:none; min-width:300px; padding:6px 20px 90px; position:relative; }
+body.home #companies .inf-row{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:18px 8px 16px; border-bottom:1px solid var(--line); }
+body.home #companies .inf-row .r{ text-align:right; }
+body.home #companies small{ display:block; font-size:10.5px; font-weight:700; letter-spacing:.1em; color:var(--accent); margin-bottom:8px; }
+body.home #companies strong{ font-size:15px; color:var(--ink); }
+body.home #companies strong.orange{ color:var(--accent); font-size:16px; }
+body.home #companies strong.big{ font-size:17px; }
+body.home #companies .chg{ border:1px solid var(--line); background:#fff; border-radius:6px; font-size:10.5px; font-weight:500; color:var(--ink-soft); padding:1px 6px; margin-left:6px; vertical-align:middle; cursor:pointer; }
+body.home #companies .chg:hover{ background:var(--accent-soft); color:var(--accent); }
+body.home #companies .usr{ display:flex; align-items:center; gap:10px; }
+body.home #companies .av{ width:26px; height:26px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#fff; font-style:normal; font-size:10.5px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none; }
+body.home #companies .usr em{ display:block; font-style:normal; font-size:12.5px; color:var(--ink-soft); margin-top:1px; }
+body.home #companies .inf-brand{ position:absolute; left:28px; bottom:14px; display:flex; align-items:center; gap:9px; }
+body.home #companies .inf-brand .mk{ width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,var(--accent),var(--accent-2)); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; }
+body.home #companies .inf-brand b{ display:block; color:var(--ink); font-size:15px; line-height:1.1; }
+body.home #companies .inf-brand em{ font-style:normal; font-size:11px; color:var(--ink-soft); }
+
+/* centre menu card */
+body.home #main{ background:transparent; border-left:0; padding:0 20px; align-items:flex-start; justify-content:center; overflow:auto; }
+.gw-wrap{ width:min(340px,100%); margin:34px auto; }
+.gw-brandline{ font-style:italic; font-size:12px; color:var(--ink-soft); margin-bottom:5px; }
+body.home .gw{ width:100%; margin:0; transform:none; border:1px solid var(--line); border-radius:18px; background:#fff; box-shadow:var(--shadow); overflow:hidden; }
+body.home .gw-title{ background:linear-gradient(135deg,#1e40af,#2563eb); color:#fff; box-shadow:none; border-radius:0; padding:12px; font-size:14px; font-weight:700; }
+body.home .gw-sec{ color:#94a3b8; font-size:11.5px; font-weight:700; letter-spacing:.08em; padding:16px 40px 4px; }
+body.home .gw-item{ margin:2px 10px; border-radius:10px; padding:5px 30px; min-height:27px; font-size:14px; color:var(--ink); transform:none; box-shadow:none; background:transparent; }
+body.home .gw-item:hover{ background:#f1f5f9; transform:none; box-shadow:none; }
+body.home .gw-item .hk{ color:var(--ink); font-weight:700; }
+body.home .gw-item.on, body.home .gw-item.on:hover{ background:var(--accent-soft); color:#1e40af; font-weight:600; box-shadow:none; }
+body.home .gw-item.on .hk{ color:#1e40af; text-decoration:none; }
+body.home .gw-pad{ height:14px; }
+.gw-hint{ text-align:center; font-size:11px; color:var(--ink-soft); padding:22px 8px 14px; }
+.gw-hint kbd{ border:1px solid var(--line); border-radius:4px; background:#f1f5f9; padding:0 4px; margin:0 2px; font:inherit; font-size:10px; }
+
+/* right F-key panel (desktop) */
+@media (min-width:901px){
+  body.home .wrap{ padding-right:168px; }
+  body.home .commands{ position:fixed; top:58px; right:0; bottom:0; width:168px; z-index:5; height:auto; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:0; padding:0; background:#fff; border:0; border-left:1px solid var(--line); overflow-y:auto; }
+  body.home .commands button{ text-align:left; background:transparent; border:0; border-bottom:1px solid var(--line); border-radius:0; box-shadow:none; padding:10px 12px; margin:0; font-size:12px; color:var(--ink); transform:none; height:35px; }
+  body.home .commands button:hover{ background:var(--accent-soft); color:var(--accent); transform:none; box-shadow:none; }
+  body.home .commands kbd{ background:transparent; border:0; padding:0; margin:0; font-family:inherit; font-size:12px; font-weight:700; color:var(--ink); text-decoration:none; }
+}
+@media (max-width:900px){
+  body.home #companies{ width:100%; padding-bottom:70px; max-height:none; }
+  .gw-wrap{ margin:16px auto; }
+}
 </style>
 <div id="upd-card" role="alert">
   <b>Update available</b>
