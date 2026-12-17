@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-4">
+<meta name="app-version" content="2026.12.17-6">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1418,6 +1418,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
 @media (min-width:761px){.vch .itemrow,.vch .itemhead{grid-template-columns:3fr .8fr 1fr 1fr 30px}}
 @media (max-width:760px){.vch-r{grid-template-columns:110px 12px 1fr}.vch-meta{flex-basis:100%}.vch-tot .vch-r{grid-template-columns:1fr 130px}}
 </style>
+<style>body.no-side #sidebar{display:none!important}body.no-side .wrap{flex-direction:column}body.no-side #main{max-width:none!important;width:100%}</style>
 </head>
 
 <body>
@@ -1455,7 +1456,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <b class="brand" id="sb-shopname">Billzen</b>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-4</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-6</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -2329,7 +2330,7 @@ function gwRun(t){
   const modalOpen = ()=> document.getElementById('modal-root').innerHTML.trim()!=='';
   function helpModal(){
     const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Customer / Supplier Ledger'],['F6','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
-      ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
+      ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+L','Party statement of the selected customer / supplier (Billing / Purchase)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
       ['\u2191 \u2193','Move in the Gateway menu'],['Enter / letter','Open the highlighted Gateway item / the highlighted letter']];
     openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Keyboard Shortcuts</h2><button class="modal-close" data-close="modal">&times;</button></div>
       <table><tbody>${rows.map(r=>`<tr><th style="width:120px">${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table></div></div>`);
@@ -2496,6 +2497,7 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
+  document.body.classList.toggle('no-side', activeTab==='sales');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
   if(ps.open && !(activeTab==='sales' || activeTab==='purchase')) psHide();
   if(isPlatformMode() && activeTab!=='platform' && activeTab!=='superadmins') activeTab = 'platform';
@@ -3341,7 +3343,7 @@ function viewSales(){
   const _ck = (saleCustomerDraft.phone||saleCustomerDraft.name||'').trim().toLowerCase();
   const _led = _ck ? customerLedgerList().find(c=>c.key===_ck) : null;
   const curBal = _led ? (Number(_led.due)||0) : 0;
-  const shop = (document.getElementById('sb-shopname')||{}).textContent || '';
+  const _sn = document.getElementById('sb-shopname'); const shop = _sn ? ((_sn.lastElementChild && _sn.lastElementChild.textContent) || _sn.textContent.replace(/^\s*Billzen\s*/,'')) : '';
   return `
   <div class="vch">
     <div class="vch-title"><span>Sales Voucher Creation</span><span>${esc(shop)}</span>
@@ -3378,7 +3380,7 @@ function viewSales(){
         </div>
       </div>
     </div>
-    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+C</b> new item / party &nbsp; <b>Alt+I</b> add item &nbsp; <b>Alt+S</b> item history &nbsp; <b>Ctrl+A</b> save bill &nbsp; <b>Esc</b> back</div>
+    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+C</b> new item / party &nbsp; <b>Alt+I</b> add item &nbsp; <b>Alt+S</b> item history &nbsp; <b>Alt+L</b> party statement &nbsp; <b>Ctrl+A</b> save bill &nbsp; <b>Esc</b> back</div>
   </div>
   `;
 }
@@ -7875,6 +7877,33 @@ function medField(f, el, type){
 
 
 document.addEventListener('click',function(e){ const b=e.target.closest&&e.target.closest('[data-action="sa-toggle-bills"]'); if(!b) return; e.preventDefault(); saleShowBills=!saleShowBills; render(); });
+
+/* Alt+L on Billing / Purchase: open the statement (ledger) of the party currently selected */
+function openVoucherPartyStatement(){
+  const isSale = activeTab==='sales';
+  const g = id => ((document.getElementById(id)||{}).value||'').trim();
+  const name = g(isSale?'sa-customer':'pu-supplier'), phone = isSale ? g('sa-phone') : '';
+  if(!name && !phone){ alert('Select a party first, then press Alt+L to see the statement.'); return; }
+  let hit;
+  if(isSale){
+    const k = (phone||name).toLowerCase();
+    hit = customerLedgerList().find(c=>c.key===k) || customerLedgerList().find(c=>c.key!=='walk-in' && (c.name||'').trim().toLowerCase()===name.toLowerCase());
+    openModal(statementModal('customer', hit?hit.key:k, hit?hit.name:name, hit?hit.phone:phone));
+  }else{
+    const k = name.toLowerCase();
+    hit = supplierLedgerList().find(c=>c.key===k) || supplierLedgerList().find(c=>(c.name||'').trim().toLowerCase()===k);
+    openModal(statementModal('supplier', hit?hit.key:k, hit?hit.name:name, hit?hit.phone:''));
+  }
+}
+document.addEventListener('keydown', function(e){
+  if(!e.altKey || e.ctrlKey || e.metaKey || e.key.toLowerCase()!=='l') return;
+  if(activeTab!=='sales' && activeTab!=='purchase') return;
+  if(document.getElementById('app').style.display==='none') return;
+  if(document.getElementById('modal-root').innerHTML.trim()!=='') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if(typeof psHide==='function') psHide();
+  openVoucherPartyStatement();
+}, true);
 </script>
 
 <style>
