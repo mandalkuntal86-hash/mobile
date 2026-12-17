@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-1">
+<meta name="app-version" content="2026.12.17-2">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1421,7 +1421,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <b class="brand" id="sb-shopname">Billzen</b>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-1</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-2</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -2295,7 +2295,7 @@ function gwRun(t){
   const modalOpen = ()=> document.getElementById('modal-root').innerHTML.trim()!=='';
   function helpModal(){
     const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Customer / Supplier Ledger'],['F6','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
-      ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
+      ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
       ['\u2191 \u2193','Move in the Gateway menu'],['Enter / letter','Open the highlighted Gateway item / the highlighted letter']];
     openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Keyboard Shortcuts</h2><button class="modal-close" data-close="modal">&times;</button></div>
       <table><tbody>${rows.map(r=>`<tr><th style="width:120px">${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table></div></div>`);
@@ -5465,7 +5465,7 @@ function openModal(html){
   document.getElementById('modal-root').innerHTML = html;
   attachModalHandlers();
 }
-function closeModal(){ modalReturn = null; if(typeof medPageStyle==='function') medPageStyle(null); document.getElementById('modal-root').innerHTML = ''; }
+function closeModal(){ modalReturn = null; psNewCtx = null; if(typeof medPageStyle==='function') medPageStyle(null); document.getElementById('modal-root').innerHTML = ''; }
 
 (function initModalReturn(){
   const root = document.getElementById('modal-root');
@@ -5485,6 +5485,7 @@ function closeModal(){ modalReturn = null; if(typeof medPageStyle==='function') 
 /* =========================================================
    PRODUCT SEARCH PANEL — opens beside Billing / Sale and Purchase Entry while you type an item name
    ========================================================= */
+let psNewCtx = null;   // remembers which item row asked for a new product (Alt+C)
 const ps = { open:false, kind:'', i:0, input:null, query:'', tab:'in', idx:0, moved:false, rates:null };
 const PS_SELECTOR = '.sa-product, .pu-product, #sa-customer, #sa-phone, #pu-supplier';
 function psKindOf(el){
@@ -5606,7 +5607,7 @@ function psRender(scroll){
       </div></div>`;
   }).join('');
   const emptyMsg = total===0
-    ? (isSale ? `No product found${q?` for “${esc(q)}”`:''}. Add it first on the Products page.`
+    ? (isSale ? `No product found${q?` for “${esc(q)}”`:''}. Press Alt+C to create it.`
                : `No existing product matches${q?` “${esc(q)}”`:''}. Keep typing — it will be created as a new product when you save.`)
     : `No ${ps.tab==='in'?'in-stock':'out-of-stock'} products here — try the ${ps.tab==='in'?'Out of Stock':'In Stock'} tab.`;
   el.innerHTML = `
@@ -5615,9 +5616,9 @@ function psRender(scroll){
       <button type="button" class="ps-tab ${ps.tab==='in'?'on':''}" data-tab="in"><span class="ps-dot" style="background:#15803D"></span>In Stock (${m.inStock.length})</button>
       <button type="button" class="ps-tab ${ps.tab==='out'?'on':''}" data-tab="out"><span class="ps-dot" style="background:#C0334A"></span>Out of Stock (${m.out.length})</button>
     </div>
-    <div class="ps-sub"><span>${total} product${total===1?'':'s'} found</span><span>Stock &amp; recent rates</span></div>
+    <div class="ps-sub"><span>${total} product${total===1?'':'s'} found</span><button type="button" class="ps-create" style="border:0;background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;">Alt+C &nbsp;Create item${q?` “${esc(q)}”`:''}</button></div>
     <div class="ps-list">${cards || `<div class="ps-empty">${emptyMsg}</div>`}</div>
-    <div class="ps-foot"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Enter</kbd> Select</span><span><kbd>Ctrl</kbd>+<kbd>↑↓</kbd> In / Out of Stock</span><span><kbd>Alt</kbd>+<kbd>S</kbd> History</span><span><kbd>Esc</kbd> Close</span></div>`;
+    <div class="ps-foot"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Enter</kbd> Select</span><span><kbd>Ctrl</kbd>+<kbd>↑↓</kbd> In / Out of Stock</span><span><kbd>Alt</kbd>+<kbd>C</kbd> Create item</span><span><kbd>Alt</kbd>+<kbd>S</kbd> History</span><span><kbd>Esc</kbd> Close</span></div>`;
   el.classList.add('show');
   if(scroll){ const on = el.querySelector('.ps-card.on'); if(on) on.scrollIntoView({ block:'nearest' }); }
 }
@@ -5636,8 +5637,15 @@ function psShow(input, resetRates){
   psRender();
 }
 function psCreate(){
-  if(!psIsParty()) return;
   const q = ps.query.trim(), kind = ps.kind;
+  if(!psIsParty()){
+    const row = ps.i;
+    psHide();
+    openModal(productFormModal(null));
+    psNewCtx = { kind, i: row };      // set after openModal/closeModal so it survives until Save
+    const n = document.getElementById('p-name'); if(n){ if(q) n.value = q; n.focus(); }
+    return;
+  }
   psHide();
   if(kind==='customer'){ openModal(customerFormModal(null)); const n = document.getElementById('cu-name'); if(n && q) n.value = q; }
   else { openModal(supplierFormModal(null, null)); const n = document.getElementById('su-name'); if(n && q) n.value = q; }
@@ -5703,7 +5711,7 @@ function psPick(item){
     if(!ps.open || ev.target!==ps.input) return;
     const k = ev.key;
     if(k==='Escape'){ ev.preventDefault(); ev.stopImmediatePropagation(); psHide(); return; }
-    if(psIsParty() && ev.altKey && !ev.ctrlKey && k.toLowerCase()==='c'){ ev.preventDefault(); ev.stopImmediatePropagation(); psCreate(); return; }
+    if(ev.altKey && !ev.ctrlKey && k.toLowerCase()==='c'){ ev.preventDefault(); ev.stopImmediatePropagation(); psCreate(); return; }
     if(k==='ArrowDown' || k==='ArrowUp'){
       ev.preventDefault(); ev.stopImmediatePropagation();
       if(ev.ctrlKey && !psIsParty()){ ps.tab = (k==='ArrowDown') ? 'out' : 'in'; ps.idx = 0; ps.moved = false; psRender(); return; }
@@ -5726,9 +5734,11 @@ function attachModalHandlers(){
   const saveProdBtn = root.querySelector('[data-action="save-product"]');
   if(saveProdBtn) saveProdBtn.addEventListener('click', ()=>{
     if(saveProdBtn.dataset.id && !isAdmin()){ alert('Only an admin can edit products.'); closeModal(); return; }
+    const newCtx = psNewCtx;
     const name = document.getElementById('p-name').value.trim();
     if(!name){ alert('Product name is required.'); return; }
     const id = saveProdBtn.dataset.id;
+    let createdProd = null;
     const category = document.getElementById('p-category').value.trim() || 'General';
     const trackImei = document.getElementById('p-track-imei').checked;
     const data = {
@@ -5752,10 +5762,13 @@ function attachModalHandlers(){
       const np = { id: uid('p'), ...data, openingStock: data.stock };
       state.products.push(np);
       syncProductImeiField(np);
+      createdProd = np;
     }
     state.categories = state.categories || [];
     if(!state.categories.some(c=>c.toLowerCase()===category.toLowerCase())) state.categories.push(category);
     saveState(); closeModal(); render();
+    // created from the item search (Alt+C): put the new product straight into that bill row
+    if(createdProd && newCtx && (activeTab==='sales' || activeTab==='purchase')){ ps.kind = newCtx.kind; ps.i = newCtx.i; psPick(createdProd); }
   });
 
   const addCatBtn = root.querySelector('[data-action="add-category"]');
