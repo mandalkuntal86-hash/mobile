@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-6">
+<meta name="app-version" content="2026.12.17-7">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1456,7 +1456,7 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
       <b class="brand" id="sb-shopname">Billzen</b>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-6</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-7</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -1903,6 +1903,7 @@ function customerKey(c){ return (c.phone||c.name||'walk-in').trim().toLowerCase(
 
 let modalReturn = null;      // function that reopens the previous popup when the current one is closed
 let billCache = {};
+let purchaseLedgerReturn = null;   // supplier statement to reopen after a purchase edit is saved
 let historyReturn = null;   // product id whose history popup should reopen after a bill edit is saved
 
 /* ---- Bill-by-bill status: every bill with what was paid at billing, paid against it, and
@@ -2106,7 +2107,7 @@ function partyTransactions(type, key){
     state.purchases.forEach(p=>{
       const k = (p.supplier||'unknown').trim().toLowerCase();
       if(k!==key) return;
-      entries.push({ date:p.date, type:'Purchase', ref:p.invoiceNo, debit:p.total, credit:0, note:`${p.items.length} item(s)`, ts:p.id });
+      entries.push({ date:p.date, type:'Purchase', ref:p.invoiceNo, debit:p.total, credit:0, note:`${p.items.length} item(s)`, ts:p.id, pSrc:'purchase', pId:p.id });
       if(p.paid>0) entries.push({ date:p.date, type:'Payment', ref:p.invoiceNo, debit:0, credit:p.paid, note:'Paid at purchase', ts:p.id+'_p' });
     });
     state.payments.filter(p=>p.partyType==='supplier' && (p.partyKey||'').trim().toLowerCase()===key).forEach(p=>{
@@ -3673,7 +3674,7 @@ function statementModal(type, key, name, phone){
       <h3 style="margin:2px 0 8px 0;">All Transactions</h3>` : '';
   return `
   <div class="modal-bg" data-close="modal">
-    <div class="modal wide" data-stop>
+    <div class="modal wide" data-stop style="max-width:1000px;">
       <div class="modal-head">
         <div><h2>${esc(name)}</h2><div style="font-size:12px;color:var(--ink-soft)">${esc(phone||'')}${phone?' — ':''}Full ${type==='customer'?'Customer':'Supplier'} Ledger</div></div>
         <button class="modal-close" data-close="modal">&times;</button>
@@ -3686,11 +3687,13 @@ function statementModal(type, key, name, phone){
       ${billSec}
       ${entries.length===0 ? emptyState('No transactions yet','Use "+ Add Bill / Entry" below to enter an old bill, opening balance or payment.') : `
       <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Note</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th><th></th></tr></thead><tbody>
-      ${entries.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${e.type}</td><td class="num">${esc(e.ref||'-')}</td><td>${esc(e.note||'')}</td><td class="num">${e.debit?money(e.debit):'-'}</td><td class="num">${e.credit?money(e.credit):'-'}</td><td class="num">${money(e.balance)}</td><td style="text-align:right;white-space:nowrap;">${
+      ${entries.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${e.type}</td><td class="num">${esc(e.ref||'-')}</td><td>${esc(e.note||'')}</td><td class="num">${e.debit?money(e.debit):'-'}</td><td class="num">${e.credit?money(e.credit):'-'}</td><td class="num">${money(e.balance)}</td><td style="text-align:right;"><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:170px;">${
         e.src==='sale'
-          ? `<button class="btn sm ghost" data-action="ledger-print-sale" data-id="${esc(e.srcId)}" ${pAttr}>View / Print Bill</button> <button class="btn sm ghost" data-action="add-entry" data-kind="payment" data-ref="${esc(e.ref||'')}" data-bill="${esc(e.srcId)}" ${pAttr}>Receive</button>${isAdmin() ? ` <button class="btn sm ghost" data-action="ledger-edit-sale" data-id="${esc(e.srcId)}" ${pAttr}>Edit Bill</button> <button class="btn sm danger" data-action="ledger-del-sale" data-id="${esc(e.srcId)}" ${pAttr}>Delete</button>` : ''}`
-          : ((e.src && isAdmin()) ? `<button class="btn sm ghost" data-action="edit-ledger-entry" data-id="${esc(e.srcId)}" ${pAttr}>Edit</button> <button class="btn sm danger" data-action="del-ledger-entry" data-id="${esc(e.srcId)}" ${pAttr}>Delete</button>` : '')
-      }</td></tr>`).join('')}
+          ? `<button class="btn sm ghost" data-action="ledger-print-sale" data-id="${esc(e.srcId)}" ${pAttr}>View / Print</button>${isAdmin() ? `<button class="btn sm ghost" data-action="ledger-edit-sale" data-id="${esc(e.srcId)}" ${pAttr}>Edit</button>` : ''}<button class="btn sm ghost" data-action="add-entry" data-kind="payment" data-ref="${esc(e.ref||'')}" data-bill="${esc(e.srcId)}" ${pAttr}>Receive</button>${isAdmin() ? `<button class="btn sm danger" data-action="ledger-del-sale" data-id="${esc(e.srcId)}" ${pAttr}>Delete</button>` : ''}`
+          : e.pSrc==='purchase'
+          ? `<button class="btn sm ghost" data-action="ledger-view-purchase" data-id="${esc(e.pId)}" ${pAttr}>View</button>${isAdmin() ? `<button class="btn sm ghost" data-action="ledger-edit-purchase" data-id="${esc(e.pId)}" ${pAttr}>Edit</button><button class="btn sm danger" data-action="ledger-del-purchase" data-id="${esc(e.pId)}" ${pAttr}>Delete</button>` : ''}`
+          : ((e.src && isAdmin()) ? `<button class="btn sm ghost" data-action="edit-ledger-entry" data-id="${esc(e.srcId)}" ${pAttr}>Edit</button><button class="btn sm danger" data-action="del-ledger-entry" data-id="${esc(e.srcId)}" ${pAttr}>Delete</button>` : '')
+      }</div>}</td></tr>`).join('')}
       </tbody></table></div>`}
       <div style="text-align:right; margin-top:14px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
         <button class="btn ghost" data-close="modal">Close</button>
@@ -4420,7 +4423,10 @@ function doSaveEditedPurchase(){
   saveState();
   closeModal();
   render();
-  if(historyReturn){
+  if(purchaseLedgerReturn){
+    const c = purchaseLedgerReturn; purchaseLedgerReturn = null;
+    openModal(statementModal(c.t, c.k, c.n, c.p));
+  }else if(historyReturn){
     const hp = historyReturn; historyReturn = null;
     openModal(productHistoryModal(hp));
   }
@@ -5242,7 +5248,7 @@ function attachHandlers(){
   main.querySelectorAll('[data-action="wa-sale"]').forEach(b=>b.addEventListener('click', ()=> sendBillWhatsApp(b.dataset.id)));
   main.querySelectorAll('[data-action="edit-sale"]').forEach(b=>b.addEventListener('click', ()=>{ ledgerReturn = false; historyReturn = null; openEditSale(b.dataset.id); }));
   main.querySelectorAll('[data-action="del-sale"]').forEach(b=>b.addEventListener('click', ()=> doDeleteSale(b.dataset.id)));
-  main.querySelectorAll('[data-action="edit-purchase"]').forEach(b=>b.addEventListener('click', ()=>{ historyReturn = null; openEditPurchase(b.dataset.id); }));
+  main.querySelectorAll('[data-action="edit-purchase"]').forEach(b=>b.addEventListener('click', ()=>{ purchaseLedgerReturn = null; historyReturn = null; openEditPurchase(b.dataset.id); }));
   main.querySelectorAll('[data-action="open-product-history"]').forEach(b=>b.addEventListener('click', ()=>{ if(b.dataset.pid) openModal(productHistoryModal(b.dataset.pid)); }));
   main.querySelectorAll('[data-action="del-purchase"]').forEach(b=>b.addEventListener('click', ()=> doDeletePurchase(b.dataset.id)));
 
@@ -5920,7 +5926,7 @@ function attachModalHandlers(){
   }));
   root.querySelectorAll('[data-action="ph-edit-purchase"]').forEach(b=>b.addEventListener('click', ()=>{
     if(!isAdmin()) return;
-    ledgerReturn = false; historyReturn = b.dataset.pid;
+    ledgerReturn = false; purchaseLedgerReturn = null; historyReturn = b.dataset.pid;
     openEditPurchase(b.dataset.id); backToHistory(b.dataset.pid);
   }));
   root.querySelectorAll('[data-action="ledger-edit-sale"]').forEach(b=>b.addEventListener('click', ()=>{
@@ -5929,6 +5935,25 @@ function attachModalHandlers(){
     openEditSale(b.dataset.id);
     const c = { t:b.dataset.type, k:b.dataset.key, n:b.dataset.name, p:b.dataset.phone };
     modalReturn = ()=> openModal(statementModal(c.t, c.k, c.n, c.p));
+  }));
+  root.querySelectorAll('[data-action="ledger-view-purchase"]').forEach(b=>b.addEventListener('click', ()=>{
+    const c = { t:b.dataset.type, k:b.dataset.key, n:b.dataset.name, p:b.dataset.phone };
+    openModal(purchaseViewModal(b.dataset.id));
+    modalReturn = ()=> openModal(statementModal(c.t, c.k, c.n, c.p));
+  }));
+  root.querySelectorAll('[data-action="ledger-edit-purchase"]').forEach(b=>b.addEventListener('click', ()=>{
+    if(!isAdmin()){ alert('Only an admin can edit a purchase.'); return; }
+    ledgerReturn = false; historyReturn = null;
+    const c = { t:b.dataset.type, k:b.dataset.key, n:b.dataset.name, p:b.dataset.phone };
+    openEditPurchase(b.dataset.id);
+    purchaseLedgerReturn = c;
+    modalReturn = ()=> openModal(statementModal(c.t, c.k, c.n, c.p));
+  }));
+  root.querySelectorAll('[data-action="ledger-del-purchase"]').forEach(b=>b.addEventListener('click', ()=>{
+    if(!isAdmin()){ alert('Only an admin can delete a purchase.'); return; }
+    const id = b.dataset.id;
+    doDeletePurchase(id);
+    if(!state.purchases.some(x=>x.id===id)){ closeModal(); openModal(statementModal(b.dataset.type, b.dataset.key, b.dataset.name, b.dataset.phone)); }
   }));
   root.querySelectorAll('[data-action="ledger-del-sale"]').forEach(b=>b.addEventListener('click', ()=>{
     if(!isAdmin()){ alert('Only an admin can delete a bill.'); return; }
