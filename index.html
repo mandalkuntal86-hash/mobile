@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.17-11">
+<meta name="app-version" content="2026.12.18-3">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1416,6 +1416,22 @@ body .tab2.active{ color:var(--accent); border-bottom-color:var(--accent); }
 .vch-tot .due{color:#15803d;font-weight:700}
 .vch-keys{background:#e8f2fa;border-top:1px solid #b9d3e8;padding:6px 14px;font-size:12px;color:#2b4257}
 @media (min-width:761px){.vch .itemrow,.vch .itemhead{grid-template-columns:3fr .8fr 1fr 1fr 30px}}
+/* ===== Tally-style item grid (Sales + Purchase, desktop) ===== */
+@media (min-width:761px){
+.tgrid{counter-reset:sl;border:1px solid #8fbfe0;border-left:0;border-right:0;min-height:260px;margin:8px 0;background:#fff}
+.tgrid .itemhead,.tgrid .itemrow{grid-template-columns:44px 3fr .8fr 1fr 1fr 30px;gap:8px}
+.tgrid .itemhead{background:#e3f0fa;border:0;border-bottom:1px solid #8fbfe0;margin:0;padding:6px;color:#10202e;font-size:12.5px;font-weight:700;text-transform:none;letter-spacing:0}
+.tgrid .itemhead div:first-child{text-align:center}
+.tgrid .itemhead div:nth-child(n+3):nth-child(-n+5){text-align:right}
+.tgrid .itemrow{counter-increment:sl;align-items:center;margin:0;padding:3px 6px;background:#fff;border-bottom:1px solid #eef3f7}
+.tgrid .itemrow::before{content:counter(sl);text-align:center;color:#4a6076;font-size:12px}
+.tgrid .itemrow:focus-within{background:#fff3c4}
+.tgrid .itemrow input{background:transparent;border:1px solid transparent;border-radius:2px;padding:4px 6px}
+.tgrid .itemrow input:focus{background:#fffbe6;border-color:#e0b400;outline:0;box-shadow:none}
+.tgrid .itemrow input[type=number]{text-align:right}
+.tgrid .itemrow .num{text-align:right;padding:4px 6px!important}
+}
+
 @media (max-width:760px){.vch-r{grid-template-columns:110px 12px 1fr}.vch-meta{flex-basis:100%}.vch-tot .vch-r{grid-template-columns:1fr 130px}}
 </style>
 <style>body.no-side #sidebar{display:none!important}body.no-side .wrap{flex-direction:column}body.no-side #main{max-width:none!important;width:100%}
@@ -4002,7 +4018,7 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
-  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos');
+  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos');
   document.body.classList.toggle('resto-on', activeTab==='restpos');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
   if(ps.open && !(activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment')) psHide();
@@ -4753,28 +4769,41 @@ function viewPurchase(){
   if(!purchaseDraft.invoiceNo) purchaseDraft.invoiceNo = nextPurchaseNo();
   const recent = [...state.purchases].sort((a,b)=> b.date.localeCompare(a.date)).slice(0,10);
   const total = purchaseItems.reduce((a,it)=> a + (Number(it.qty)||0)*(Number(it.price)||0), 0);
+  const paidN = Number(purchaseDraft.paid)||0;
+  const _sk = (purchaseDraft.supplier||'').trim().toLowerCase();
+  const _sl = _sk ? supplierLedgerList().find(c=>c.key===_sk) : null;
+  const curBal = _sl ? (Number(_sl.due)||0) : 0;
+  const _sn = document.getElementById('sb-shopname'); const shop = _sn ? ((_sn.lastElementChild && _sn.lastElementChild.textContent) || _sn.textContent.replace(/^\s*Billzen\s*/,'')) : '';
   return `
-    <div class="pagehead"><div><h1>Purchase Entry</h1><div class="desc">Record stock coming in from a supplier</div></div></div>
-    <div class="card">
-      <div class="grid cols-3">
-        <div class="field"><label>Supplier Name</label><input type="text" id="pu-supplier" value="${esc(purchaseDraft.supplier)}" placeholder="e.g. Reliance Distributors" autocomplete="off"></div>
-        <div class="field"><label>Purchase Date</label><input type="date" id="pu-date" value="${purchaseDraft.date}"></div>
-        <div class="field"><label>Purchase Invoice #</label><input type="text" id="pu-invno" value="${esc(purchaseDraft.invoiceNo)}"></div>
-      </div>
-      <datalist id="pu-supplier-list">${supplierLedgerList().map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist>
-      <h3 style="margin-top:12px;">Items</h3>
-      <div class="itemhead"><div>Product</div><div>Qty</div><div>Price ea.</div><div>Line total</div><div></div></div>
-      <div id="purchase-item-rows">${purchaseItems.map((it,i)=>purchaseItemRow(it,i)).join('')}</div>
-      <button class="btn sm ghost" data-action="pu-add-row" style="margin-top:4px;">+ Add item</button>
-      <div class="grid cols-2" style="margin-top:16px;">
-        <div class="field"><label>Amount Paid Now (₹)</label><input type="number" id="pu-paid" value="${esc(purchaseDraft.paid)}" placeholder="0"></div>
-        <div style="align-self:end; text-align:right; padding-bottom:8px;">
-          <div style="font-size:12px;color:var(--ink-soft)">Total</div>
-          <div class="num" style="font-size:20px;font-weight:700;">${money(total)}</div>
+  <div class="vch">
+    <div class="vch-title"><span>Purchase Voucher Creation</span><span>${esc(shop)}</span></div>
+    <div class="vch-body">
+      <span class="vch-pill">Purchase</span>
+      <div class="vch-top">
+        <div class="vch-party">
+          <div class="vch-r"><b>Party A/c name</b><span>:</span><input type="text" id="pu-supplier" value="${esc(purchaseDraft.supplier)}" placeholder="Supplier name, e.g. Reliance Distributors" autocomplete="off"></div>
+          <div class="vch-r"><i>Current balance</i><span>:</span><em class="num">${money(curBal)}</em></div>
+        </div>
+        <div class="vch-meta">
+          <div class="vch-r"><b>Date</b><span>:</span><input type="date" id="pu-date" value="${purchaseDraft.date}"></div>
+          <div class="vch-r"><b>Invoice #</b><span>:</span><input type="text" id="pu-invno" value="${esc(purchaseDraft.invoiceNo)}"></div>
         </div>
       </div>
-      <button class="btn primary" data-action="save-purchase">Save Purchase & Update Stock</button>
+      <datalist id="pu-supplier-list">${supplierLedgerList().map(s=>`<option value="${esc(s.name)}">`).join('')}</datalist>
+      <div class="tgrid"><div class="itemhead"><div>Sl</div><div>Name of Item</div><div>Quantity</div><div>Rate</div><div>Amount</div><div></div></div>
+      <div id="purchase-item-rows">${purchaseItems.map((it,i)=>purchaseItemRow(it,i)).join('')}</div></div>
+      <button class="btn sm ghost" data-action="pu-add-row" style="margin:4px 0 10px;">+ Add item</button>
+      <div class="vch-foot">
+        <div class="vch-tot">
+          <div class="vch-r big"><span class="l"><b>Bill Total</b></span><em class="num" id="pu-total">${money(total)}</em></div>
+          <div class="vch-r"><span class="l"><b>Paid</b></span><span class="vch-pay"><input type="number" id="pu-paid" value="${esc(purchaseDraft.paid)}" placeholder="0"></span></div>
+          <div class="vch-r"><span class="l due"><b>Due</b></span><em class="num due" id="pu-due">${money(Math.max(0,total-paidN))}</em></div>
+          <button class="btn sm primary" data-action="save-purchase" style="margin-top:4px;float:right;padding:5px 16px;">Save Purchase &amp; Update Stock</button>
+        </div>
+      </div>
     </div>
+    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+S</b> item history &nbsp; <b>Alt+L</b> party statement &nbsp; <b>Ctrl+A</b> save purchase &nbsp; <b>Esc</b> back</div>
+  </div>
     <div class="card">
       <h2>Recent Purchases</h2>
       ${recent.length===0? emptyState('No purchases yet','Recorded purchases will show up here.') : `
@@ -4878,8 +4907,8 @@ function viewSales(){
         </div>
       </div>
       <datalist id="sa-customer-list"></datalist><datalist id="sa-phone-list"></datalist>
-      <div class="itemhead"><div>Name of Item</div><div>Quantity</div><div>Rate</div><div>Amount</div><div></div></div>
-      <div id="sale-item-rows">${saleItems.map((it,i)=>saleItemRow(it,i)).join('')}</div>
+      <div class="tgrid"><div class="itemhead"><div>Sl</div><div>Name of Item</div><div>Quantity</div><div>Rate</div><div>Amount</div><div></div></div>
+      <div id="sale-item-rows">${saleItems.map((it,i)=>saleItemRow(it,i)).join('')}</div></div>
       <button class="btn sm ghost" data-action="sa-add-row" style="margin:4px 0 10px;">+ Add item (Alt+I)</button>
       <div class="vch-foot">
         <div class="vch-tot">
@@ -6667,7 +6696,7 @@ function attachHandlers(){
   if(puSupplierInp) puSupplierInp.addEventListener('input', e=> purchaseDraft.supplier = e.target.value);
   if(puDateInp) puDateInp.addEventListener('input', e=> purchaseDraft.date = e.target.value);
   if(puInvnoInp) puInvnoInp.addEventListener('input', e=> purchaseDraft.invoiceNo = e.target.value);
-  if(puPaidInp) puPaidInp.addEventListener('input', e=> purchaseDraft.paid = e.target.value);
+  if(puPaidInp) puPaidInp.addEventListener('input', e=>{ purchaseDraft.paid = e.target.value; syncPurchaseTotalsOnly(); });
   const savePurchaseBtn = main.querySelector('[data-action="save-purchase"]');
   if(savePurchaseBtn) savePurchaseBtn.addEventListener('click', doSavePurchase);
 
@@ -6830,8 +6859,9 @@ function syncPurchaseTotalsOnly(){
   document.querySelectorAll('#purchase-item-rows .itemrow').forEach((row,i)=>{
     row.children[3].textContent = money((Number(purchaseItems[i].qty)||0)*(Number(purchaseItems[i].price)||0));
   });
-  const totalEl = document.querySelector('#main .grid.cols-2 .num[style*="20px"]');
-  if(totalEl) totalEl.textContent = money(total);
+  const paid = Number((document.getElementById('pu-paid')||{}).value)||0;
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=money(v); };
+  set('pu-total',total); set('pu-due',Math.max(0,total-paid));
 }
 function syncSaleTotalsOnly(){
   document.querySelectorAll('#sale-item-rows .itemrow').forEach((row,i)=>{
