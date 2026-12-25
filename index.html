@@ -1602,6 +1602,34 @@ html body.bzm #vp-bills .itemrow{border:1px solid #d6e0f5;border-radius:12px;pad
 html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
 }
 </style>
+<style>
+.lc{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#fff;color:#1d2733;font-size:14px}
+.lc-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 12px;background:#02679f;color:#fff;border-bottom:3px solid #f47b20;font-weight:700}
+.lc-bar button{justify-self:end;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
+.lc-top{display:flex;justify-content:space-between;gap:16px;padding:8px 12px;border-bottom:1px solid #b9c4cc}
+.lc-total{text-align:right;border-left:1px solid #b9c4cc;padding-left:12px}.lc-total strong{display:block;margin-top:6px}
+.lc-body{flex:1;overflow:auto;display:grid;grid-template-columns:1fr 1fr}
+.lc-body>div{padding:10px 12px}.lc-body>div+div{border-left:1px solid #b9c4cc}
+.lc h3{font-size:14px;margin:12px 0 4px;text-decoration:underline;text-underline-offset:4px}
+.lc .lc-row{display:grid;grid-template-columns:200px 10px minmax(0,360px);gap:8px;align-items:center;margin:1px 0;font-weight:400;color:inherit}
+.lc .lc-sub>span{padding-left:14px}.lc em{display:block;font-size:13px}
+.lc .lc-name{flex:1;align-self:start;grid-template-columns:60px 10px minmax(0,520px)}
+.lc input,.lc select,.lc textarea{width:100%;margin:0;padding:2px 5px;min-height:0;font:600 14px inherit;font-family:inherit;border:1px solid transparent;border-bottom-color:#dde3e8;border-radius:0;background:#fff;color:inherit;box-shadow:none}
+.lc input:focus,.lc select:focus,.lc textarea:focus{outline:0;background:#fff3b0;border-color:#d99a00}
+.lc-foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:20px;padding:8px 12px;border-top:1px solid #b9c4cc;font-weight:700}
+.lc-foot input{width:160px;text-align:right;border-bottom-color:#999}.lc-foot select{width:60px}
+.lc-save{background:#02679f;color:#fff;border:0;padding:8px 18px;font-weight:700;cursor:pointer}
+@media(max-width:760px){.lc-body{display:block}.lc-body>div+div{border-left:0}.lc .lc-row{grid-template-columns:120px 8px minmax(0,1fr)}.lc input,.lc select,.lc textarea{font-size:16px;padding:5px}.lc-top{flex-direction:column}.lc .lc-name{grid-template-columns:60px 8px minmax(0,1fr)}.lc-total{border:0;padding:0}.lc-total strong{display:inline;margin-left:8px}.lc-save kbd{display:none}}
+.si-main{flex:1;min-height:0;display:flex}.si-form{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto}
+.si-head{padding:8px 12px;border-bottom:1px solid #b9c4cc}.si .lc-body{overflow:visible;flex:1 0 auto}
+.si input[type=checkbox]{width:18px;height:18px;justify-self:start}
+.si-list{width:300px;overflow:auto;background:#eaf6fd;border-left:1px solid #b9c4cc}
+.si-list h3{margin:0;padding:6px 10px;background:#bfe6fb;text-decoration:none}
+.si-list button{display:flex;justify-content:space-between;gap:8px;width:100%;padding:3px 10px;border:0;background:none;text-align:left;cursor:pointer;color:inherit}
+.si-list button[hidden]{display:none}.si-list small{color:#667}
+@media(max-width:900px){.si-list{display:none}}
+@media(max-width:760px){.si .lc-body{display:block}}
+</style>
 </head>
 
 <body>
@@ -3199,6 +3227,7 @@ const DEFAULT_STATE = {
   users: [],
   customers: [],
   suppliers: [],
+  accounts: [],
   imeiUnits: [],
   med: { items:[], batches:[], purchases:[], sales:[], counters:{ invoice:1, purchase:1 } },
   categories: [],
@@ -3566,8 +3595,11 @@ function billStatus(type, key, excludePayId){
   (state.ledgerEntries||[]).forEach(l=>{ if(!mine(l) || !isDebit(l)) return;
     bills.push({ id:l.id, src:'led', date:l.date, ref:l.ref || ledgerKindDef(type,l.kind).short, total:Number(l.amount)||0, atBill:0, alloc:0, auto:0 }); });
   bills.sort((a,b)=> (a.date||'').localeCompare(b.date||'') || String(a.id).localeCompare(String(b.id)));
+  const party = (type==='customer' ? customerById(key) : supplierById(key)) || {};
+  const opening = (Number(party.openingBal)||0) * (type==='customer'?1:-1);
+  if(opening>0) bills.unshift({ id:'ob_'+key, src:'opening', date:(party.createdAt||todayISO()), ref:'Opening Balance', total:opening, atBill:0, alloc:0, auto:0 });
   const byId = {}; bills.forEach(b=> byId[b.id] = b);
-  let pool = 0;
+  let pool = opening<0 ? -opening : 0;
   (state.payments||[]).forEach(pm=>{
     if(pm.partyType!==type || (pm.partyKey||'').trim().toLowerCase()!==key || pm.id===excludePayId) return;
     let amt = Number(pm.amount)||0;
@@ -3628,6 +3660,8 @@ function customerLedgerList(){
   (state.customers||[]).forEach(c=>{
     const key = customerKey(c);
     map[key] = { key, name:c.name||'Walk-in', phone:c.phone||'', address:c.address||'', email:c.email||'', notes:c.notes||'', registered:true, billed:0, paid:0, count:0, last:'' };
+    const ob = Number(c.openingBal)||0;
+    if(ob>0) map[key].billed += ob; else map[key].paid -= ob;
   });
   state.sales.forEach(s=>{
     const key = (s.customerPhone||s.customer||'walk-in').trim().toLowerCase() || 'walk-in';
@@ -3700,6 +3734,8 @@ function supplierLedgerList(){
   (state.suppliers||[]).forEach(s=>{
     const key = supplierKey(s);
     map[key] = { key, name:s.name||'Unknown', phone:s.phone||'', address:s.address||'', notes:s.notes||'', registered:true, billed:0, paid:0, count:0, last:'' };
+    const ob = Number(s.openingBal)||0;
+    if(ob<0) map[key].billed -= ob; else map[key].paid += ob;
   });
   state.purchases.forEach(p=>{
     const key = (p.supplier||'unknown').trim().toLowerCase();
@@ -3748,6 +3784,9 @@ function partyTransactions(type, key){
     entries.push({ date:l.date, type:def.short, ref:l.ref||'', debit:def.side==='debit'?amt:0, credit:def.side==='credit'?amt:0, note:l.note||'', ts:l.id, src:'led', srcId:l.id });
   });
   entries.sort((a,b)=> a.date.localeCompare(b.date) || String(a.ts).localeCompare(String(b.ts)));
+  const cust = type==='customer' ? customerById(key) : supplierById(key);
+  const ob = (Number(cust && cust.openingBal)||0) * (type==='customer'?1:-1);
+  if(ob) entries.unshift({ date:cust.createdAt||todayISO(), type:'Opening', ref:'Opening Balance', debit:ob>0?ob:0, credit:ob<0?-ob:0, note:'', ts:'ob' });
   let bal = 0;
   entries.forEach(e=>{ bal += e.debit - e.credit; e.balance = bal; });
   return entries;
@@ -4744,35 +4783,50 @@ function categoriesModal(){
 }
 
 function productFormModal(existing){
-  const p = existing || { id:null, name:'', brand:'', category:'', imei:'', hsn:'', purchasePrice:'', salePrice:'', stock:0, minStock:2, trackImei:true };
-  const trackImei = p.trackImei!==false;
-  const cats = allCategories();
+  const p = existing || { id:null, name:'', stock:0, minStock:2, trackImei:true };
+  const v = k => esc(p[k]!=null ? p[k] : '');
+  const inp = (id, val, type, extra) => `<input id="${id}" type="${type||'text'}" value="${val}" ${extra||''}>`;
+  const sel = (id, opts, cur) => `<select id="${id}">${opts.map(o=>`<option${o===cur?' selected':''}>${o}</option>`).join('')}</select>`;
+  const row = (label, ctl, cls) => `<label class="lc-row ${cls||''}"><span>${label}</span><b>:</b>${ctl}</label>`;
   return `
-  <div class="modal-bg" data-close="modal">
-    <div class="modal" data-stop>
-      <div class="modal-head"><h2>${existing? 'Edit Product':'Add Product'}</h2><button class="modal-close" data-close="modal">&times;</button></div>
-      <div class="grid cols-2">
-        <div class="field" style="grid-column:1/-1;"><label>Product Name (model)</label><input type="text" id="p-name" value="${esc(p.name)}" placeholder="e.g. Samsung Galaxy M14"></div>
-        <div class="field"><label>Category</label><input type="text" id="p-category" value="${esc(p.category||'')}" list="p-category-list" placeholder="e.g. Mobiles, Accessories..."><datalist id="p-category-list">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
-        <div class="field"><label>Brand</label><input type="text" id="p-brand" value="${esc(p.brand)}"></div>
-        <div class="field" style="grid-column:1/-1;">
-          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-            <input type="checkbox" id="p-track-imei" ${trackImei?'checked':''} style="width:auto;">
-            <span>Track IMEI/SL No. for this product (mandatory on purchase &amp; sale)</span>
-          </label>
-          <div class="imei-hint" style="margin-top:4px;">ON: IMEI/SL No. is mandatory on every purchase and sale (typed manually on the bill). OFF (accessories, cables, general items): IMEI/SL No. is optional. Either way, a bill can be made even when stock is zero (stock goes negative).</div>
+  <div class="lc si" data-stop>
+    <div class="lc-bar"><span>Stock Item ${existing?'Alteration':'Creation'}</span><strong>${esc(state.company.name||'')}</strong><button type="button" data-close="modal" aria-label="Close">&times;</button></div>
+    <div class="si-main">
+    <div class="si-form">
+      <div class="si-head">
+        ${row('Name *', inp('p-name', v('name'), 'text', 'autocomplete="off"'))}
+        ${row('Type of Item', sel('p-type',['Goods','Service'],p.itemType||'Goods'))}
+        ${row('Description', inp('p-desc', v('description')))}
+        ${row('Barcode', inp('p-barcode', v('barcode')))}
+      </div>
+      <div class="lc-body">
+        <div>
+          ${row('Product Group', inp('p-category', v('category'), 'text', 'list="p-category-list" placeholder="General"')+`<datalist id="p-category-list">${allCategories().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`)}
+          ${row('Brand', inp('p-brand', v('brand')))}
+          ${row('Manufacturing Use', sel('p-use',['General / Sale item','Raw material','Finished goods'],p.use||'General / Sale item'))}
+          ${row('Units', sel('p-unit',['PCS','NOS','BOX','SET','PAIR','KG','MTR','LTR'],p.unit||'PCS'))}
+          ${row('Track IMEI / SL No.', `<input type="checkbox" id="p-track-imei" ${p.trackImei!==false?'checked':''}>`)}
+          ${row('IMEI / SL No.', inp('p-imei', v('imei')))}
+          ${row('Low-stock alert below', inp('p-minstock', p.minStock!=null?p.minStock:2, 'number'))}
         </div>
-        <div class="field" id="p-imei-field-wrap"><label>IMEI/SL No. (optional)</label><input type="text" id="p-imei" value="${esc(p.imei)}"></div>
-        <div class="field"><label>HSN/SAC Code (for GST invoice)</label><input type="text" id="p-hsn" value="${esc(p.hsn)}" placeholder="e.g. 85171200"></div>
-        <div class="field"><label>Purchase Price (₹)</label><input type="number" id="p-purchase" value="${p.purchasePrice}"></div>
-        <div class="field"><label>Sale Price (₹, incl. GST)</label><input type="number" id="p-sale" value="${p.salePrice}"></div>
-        <div class="field"><label>Stock Quantity</label><input type="number" id="p-stock" value="${p.stock}"></div>
-        <div class="field"><label>Low-stock Alert Below</label><input type="number" id="p-minstock" value="${p.minStock!=null?p.minStock:2}"></div>
+        <div>
+          <h3>Statutory Details</h3>
+          ${row('HSN/SAC', inp('p-hsn', v('hsn')))}
+          ${row('Taxability Type', sel('p-tax',['Taxable','Exempt','Nil Rated','Non-GST'],p.taxability||'Taxable'))}
+          ${row('GST Rate %', inp('p-gst', p.gstRate!=null?p.gstRate:(state.company.gstRate!=null?state.company.gstRate:18), 'number', 'min="0"'))}
+          <h3>Price</h3>
+          ${row('Purchase Rate (₹)', inp('p-purchase', v('purchasePrice'), 'number'))}
+          ${row('Sale Rate (₹, incl. GST)', inp('p-sale', v('salePrice'), 'number'))}
+          <h3>Controls</h3>
+          ${row('Active', sel('p-active',['Yes','No'],p.active||'Yes'))}
+        </div>
       </div>
-      <div style="text-align:right; margin-top:8px;">
-        <button class="btn ghost" data-close="modal">Cancel</button>
-        <button class="btn primary" data-action="save-product" data-id="${p.id||''}">Save Product</button>
+      <div class="lc-foot">
+        <label>${existing?'Current Stock':'Opening Balance (quantity)'} : ${inp('p-stock', p.stock||0, 'number')}</label>
+        <button type="button" class="lc-save" data-action="save-product" data-id="${p.id||''}">Accept <kbd>Ctrl+A</kbd></button>
       </div>
+    </div>
+    <aside class="si-list"><h3>List of Stock Items</h3>${[...state.products].sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<button type="button" data-item="${x.id}"><span>${esc(x.name)}</span><small>${esc(categoryOf(x))}</small></button>`).join('')}</aside>
     </div>
   </div>`;
 }
@@ -5107,6 +5161,7 @@ function saleItemRow(it,i){
 let ledgerTab = 'customer';
 let ledgerSearch = '';
 function viewLedger(){
+  if(ledgerTab==='other') return viewAccounts();
   let list = ledgerTab==='customer' ? customerLedgerList() : supplierLedgerList();
   if(ledgerSearch.trim()){
     const q = ledgerSearch.trim().toLowerCase();
@@ -5124,6 +5179,7 @@ function viewLedger(){
     <div class="tabs2">
       <button class="tab2 ${ledgerTab==='customer'?'active':''}" data-action="ledger-tab" data-tab="customer">Customers</button>
       <button class="tab2 ${ledgerTab==='supplier'?'active':''}" data-action="ledger-tab" data-tab="supplier">Suppliers</button>
+      <button class="tab2" data-action="ledger-tab" data-tab="other">Other Ledgers</button>
     </div>
     <div class="kpis" style="grid-template-columns:repeat(3,1fr);">
       <div class="kpi info"><div class="label">${ledgerTab==='customer'?'Total Customers':'Total Suppliers'}</div><div class="value">${list.length}</div></div>
@@ -5159,45 +5215,147 @@ function viewLedger(){
   `;
 }
 
-function customerFormModal(existing){
-  const c = existing || { id:null, name:'', phone:'', address:'', email:'', notes:'' };
+const LEDGER_GROUPS = 'Sundry Debtors,Sundry Creditors,Bank Accounts,Bank OD A/c,Bank OCC A/c,Cash-in-Hand,Branch / Divisions,Capital Account,Reserves & Surplus,Current Assets,Current Liabilities,Deposits (Asset),Direct Expenses,Direct Incomes,Duties & Taxes,Fixed Assets,Indirect Expenses,Indirect Incomes,Investments,Loans & Advances (Asset),Loans (Liability),Secured Loans,Unsecured Loans,Misc. Expenses (Asset),Provisions,Purchase Accounts,Sales Accounts,Stock-in-Hand,Suspense A/c'.split(',');
+function customerFormModal(existing, group, oldKey){
+  const base = existing || { id:null, name:'', phone:'' };
+  group = group || 'Sundry Debtors';
+  const coll = group==='Sundry Debtors' ? state.customers : group==='Sundry Creditors' ? state.suppliers : state.accounts;
+  const c = (base.id && (coll||[]).find(x=>x.id===base.id)) || base;
+  const v = k => esc(c[k]||'');
+  const inp = (id, val, type, extra) => `<input id="${id}" type="${type||'text'}" value="${val}" ${extra||''}>`;
+  const sel = (id, opts, cur) => `<select id="${id}">${opts.map(o=>`<option${o===cur?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const row = (label, ctl, cls) => `<label class="lc-row ${cls||''}"><span>${label}</span><b>:</b>${ctl}</label>`;
+  const states = 'Andaman and Nicobar Islands,Andhra Pradesh,Arunachal Pradesh,Assam,Bihar,Chandigarh,Chhattisgarh,Dadra and Nagar Haveli and Daman and Diu,Delhi,Goa,Gujarat,Haryana,Himachal Pradesh,Jammu and Kashmir,Jharkhand,Karnataka,Kerala,Ladakh,Lakshadweep,Madhya Pradesh,Maharashtra,Manipur,Meghalaya,Mizoram,Nagaland,Odisha,Puducherry,Punjab,Rajasthan,Sikkim,Tamil Nadu,Telangana,Tripura,Uttar Pradesh,Uttarakhand,West Bengal'.split(',');
+  const parties = ['Not Applicable', ...(state.customers||[]).filter(x=>x.id!==c.id).map(x=>x.name)];
+  const others = [...(state.customers||[]), ...(state.suppliers||[]), ...(state.accounts||[])].filter(x=>!c.id || x.id!==c.id).reduce((a,x)=>a+(Number(x.openingBal)||0),0);
+  const ob = Number(c.openingBal)||0;
   return `
-  <div class="modal-bg" data-close="modal">
-    <div class="modal" data-stop>
-      <div class="modal-head"><h2>${existing? 'Edit Customer':'Add Customer'}</h2><button class="modal-close" data-close="modal">&times;</button></div>
-      <div class="grid cols-2">
-        <div class="field"><label>Customer Name</label><input type="text" id="cu-name" value="${esc(c.name)}" placeholder="e.g. Rahul Sharma"></div>
-        <div class="field"><label>Phone Number</label><input type="tel" id="cu-phone" value="${esc(c.phone)}"></div>
+  <div class="lc" data-stop data-others="${others}">
+    <div class="lc-bar"><span>Ledger ${existing?'Alteration':'Creation'}</span><strong>${esc(state.company.name||'')}</strong><button type="button" data-close="modal" aria-label="Close">&times;</button></div>
+    <div class="lc-top">
+      ${row('Name *', inp('cu-name', v('name'), 'text', 'autocomplete="off"'), 'lc-name')}
+      <div class="lc-total"><u>Total Opening Balance</u><strong id="lc-total"></strong></div>
+    </div>
+    <div class="lc-body">
+      <div>
+        ${row('Under *', sel('cu-under',LEDGER_GROUPS,group).replace('<select', existing?'<select disabled':'<select'))}
+        <div data-for="party">${row('Maintain balances bill-by-bill', sel('cu-billwise',['No','Yes'],c.billByBill||'No'))}</div>
+        <div data-for="party">${row('Voucher limit (one bill)', inp('cu-limit', v('voucherLimit'), 'number', 'min="0"'), 'lc-sub')}</div>
+        <div data-for="party">${row('Linked reference party', sel('cu-linked',parties,c.linkedParty||'Not Applicable'))}</div>
+        ${row('Notes', `<textarea id="cu-notes" rows="2">${v('notes')}</textarea>`)}
       </div>
-      <div class="field"><label>Address (optional)</label><input type="text" id="cu-address" value="${esc(c.address)}"></div>
-      <div class="field"><label>Email (optional)</label><input type="email" id="cu-email" value="${esc(c.email)}"></div>
-      <div class="field"><label>Notes (optional)</label><textarea id="cu-notes" rows="2">${esc(c.notes)}</textarea></div>
-      <div style="text-align:right; margin-top:8px;">
-        <button class="btn ghost" data-close="modal">Cancel</button>
-        <button class="btn primary" data-action="save-customer" data-id="${c.id||''}">Save Customer</button>
+      <div>
+        <div data-for="bank"><h3>Bank Details</h3>
+        ${row('A/c holder name', inp('cu-holder', v('accHolder')))}
+        ${row('A/c number', inp('cu-accno', v('accNo'), 'text', 'inputmode="numeric"'))}
+        ${row('IFSC code', inp('cu-ifsc', v('ifsc'), 'text', 'maxlength="11"'))}
+        ${row('Bank name', inp('cu-bank', v('bankName')))}</div>
+        <div data-for="party">
+        <h3>Mailing Details</h3>
+        ${row('Name', inp('cu-mailname', v('mailingName')))}
+        ${row('Address', inp('cu-address', v('address')))}
+        ${row('City / Town', inp('cu-city', v('city')))}
+        ${row('State', sel('cu-state',states,c.state||'West Bengal'))}
+        ${row('Pincode', inp('cu-pin', v('pincode'), 'text', 'inputmode="numeric" maxlength="6"'))}
+        <h3>Contact Details</h3>
+        ${row('Mobile No.', inp('cu-phone', v('phone'), 'tel'))}
+        ${row('WhatsApp / Alt. No.', inp('cu-wa', v('whatsapp'), 'tel'))}
+        ${row('E-mail', inp('cu-email', v('email'), 'email'))}
+        <h3>Tax Registration Details</h3>
+        ${row('PAN/IT No.', inp('cu-pan', v('pan'), 'text', 'maxlength="10"'))}
+        ${row('Registration type', sel('cu-regtype',['Unregistered/Consumer','Regular','Composition'],c.regType||'Unregistered/Consumer'))}
+        ${row('GSTIN/UIN', inp('cu-gstin', v('gstin'), 'text', 'maxlength="15"'), 'lc-gst')}
+        <h3>Personal Details</h3>
+        ${row('Date of birth', inp('cu-dob', v('dob'), 'date'))}
+        ${row('Marriage anniversary', inp('cu-anniv', v('anniversary'), 'date'))}
+        </div>
       </div>
+    </div>
+    <div class="lc-foot">
+      <label>Opening Balance <small>(before the first voucher)</small> : ${inp('cu-opening', ob?Math.abs(ob):'', 'number', 'min="0" step="0.01"')}${sel('cu-drcr',['Dr','Cr'],(ob<0 || (!ob && group==='Sundry Creditors'))?'Cr':'Dr')}</label>
+      <button type="button" class="lc-save">Accept <kbd>Ctrl+A</kbd></button>
+      <div hidden><button data-action="save-customer" data-id="${c.id||''}"></button><button data-action="save-supplier" data-id="${c.id||''}" data-oldkey="${esc(oldKey||'')}"></button><input id="su-name"><input id="su-phone"><input id="su-address"><textarea id="su-notes"></textarea></div>
     </div>
   </div>`;
 }
+function acceptLedger(box){
+  const val = f => box.querySelector('#cu-'+f).value.trim();
+  const group = val('under'), name = val('name');
+  if(!name){ alert('Ledger name is required.'); return; }
+  if(group==='Sundry Debtors'){ box.querySelector('[data-action="save-customer"]').click(); return; }
+  const data = { openingBal: (Math.abs(Number(val('opening')))||0) * (val('drcr')==='Cr'?-1:1) };
+  const take = map => Object.entries(map).forEach(([k,f])=>{ data[k] = val(f); });
+  take({ notes:'notes' });
+  if(group==='Sundry Creditors'){
+    take({ billByBill:'billwise', voucherLimit:'limit', linkedParty:'linked', mailingName:'mailname', city:'city', state:'state', pincode:'pin', email:'email', whatsapp:'wa', pan:'pan', regType:'regtype', gstin:'gstin', dob:'dob', anniversary:'anniv' });
+    ['name','phone','address','notes'].forEach(f=>{ box.querySelector('#su-'+f).value = val(f); });
+    box.querySelector('[data-action="save-supplier"]').click();
+    if(box.isConnected) return;   // the supplier save was refused
+    const rec = supplierById(name.toLowerCase());
+    if(rec) Object.assign(rec, data);
+  }else{
+    if(group.startsWith('Bank')) take({ accHolder:'holder', accNo:'accno', ifsc:'ifsc', bankName:'bank' });
+    const id = box.querySelector('[data-action="save-customer"]').dataset.id;
+    if(id && !isAdmin()){ alert('Only an admin can edit an existing ledger.'); return; }
+    state.accounts = state.accounts || [];
+    if(state.accounts.some(a=>a.id!==id && a.name.toLowerCase()===name.toLowerCase())){ alert('A ledger with this name already exists.'); return; }
+    const rec = state.accounts.find(a=>a.id===id);
+    if(rec) Object.assign(rec, data, { name });
+    else state.accounts.push({ id: uid('acc'), createdAt: todayISO(), name, under: group, ...data });
+    ledgerTab = 'other'; closeModal();
+  }
+  saveState(); render();
+}
+function viewAccounts(){
+  const list = state.accounts||[];
+  return `<div class="page-head"><div><h1>Other Ledgers</h1></div><button class="btn primary" data-action="create-ledger">+ Create Ledger</button></div>
+    <div class="tabs2"><button class="tab2" data-action="ledger-tab" data-tab="customer">Customers</button><button class="tab2" data-action="ledger-tab" data-tab="supplier">Suppliers</button><button class="tab2 active" data-action="ledger-tab" data-tab="other">Other Ledgers</button></div>
+    <div class="card" style="overflow-x:auto">${!list.length ? emptyState('No other ledgers yet','Create a bank, expense, income or capital ledger.') : `<table><thead><tr><th>Ledger</th><th>Under</th><th class="num">Opening Balance</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.under)}</td><td class="num">${money(Math.abs(a.openingBal||0))} ${a.openingBal<0?'Cr':'Dr'}</td><td>${isAdmin()?`<button class="btn sm ghost" data-action="alter-account" data-id="${a.id}">Alter</button> <button class="btn sm danger" data-action="del-account" data-id="${a.id}">Delete</button>`:''}</td></tr>`).join('')}</tbody></table>`}</div>`;
+}
+function lcKeys(box){
+  box.addEventListener('keydown', e=>{
+    if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeModal(); }
+    else if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='a'){ e.preventDefault(); e.stopPropagation(); box.querySelector('.lc-save').click(); }
+    else if(e.key==='Enter' && e.target.matches('input,select')){
+      e.preventDefault(); e.stopPropagation();
+      const all = [...box.querySelectorAll('input,select,textarea,.lc-save')].filter(x=>x.offsetParent);
+      const n = all[all.indexOf(e.target)+1]; if(n) n.focus();
+    }
+  });
+}
+function wireItemForm(box){
+  const name = box.querySelector('#p-name');
+  const items = [...box.querySelectorAll('[data-item]')];
+  name.addEventListener('input', ()=>{ items.forEach(b=>{ b.hidden = !nHas(b.textContent, name.value); }); });
+  items.forEach(b=>b.addEventListener('click', ()=>{
+    if(!isAdmin()){ alert('Only an admin can edit products.'); return; }
+    openModal(productFormModal(productById(b.dataset.item)));
+  }));
+  lcKeys(box);
+  setTimeout(()=>{ if(!name.value) name.focus(); }, 0);
+}
+function wireLedgerForm(root){
+  const box = root.querySelector('.lc'); if(!box) return;
+  if(box.classList.contains('si')) return wireItemForm(box);
+  const $ = id => box.querySelector('#'+id);
+  const update = ()=>{
+    const t = Number(box.dataset.others) + (Number($('cu-opening').value)||0) * ($('cu-drcr').value==='Cr'?-1:1);
+    $('lc-total').textContent = Math.abs(t).toLocaleString('en-IN',{minimumFractionDigits:2, maximumFractionDigits:2}) + (t<0?' Cr':' Dr');
+    box.querySelector('.lc-gst').style.display = $('cu-regtype').value==='Unregistered/Consumer' ? 'none' : '';
+  };
+  const showFor = ()=>{
+    const g = $('cu-under').value, party = g.startsWith('Sundry');
+    box.querySelectorAll('[data-for]').forEach(el=>{ el.style.display = (el.dataset.for==='party' ? party : g.startsWith('Bank')) ? '' : 'none'; });
+  };
+  $('cu-under').addEventListener('change', ()=>{ showFor(); $('cu-drcr').value = $('cu-under').value==='Sundry Creditors' ? 'Cr' : 'Dr'; });
+  showFor();
+  box.querySelector('.lc-save').addEventListener('click', ()=> acceptLedger(box));
+  box.addEventListener('input', update); box.addEventListener('change', update); update();
+  lcKeys(box);
+  setTimeout(()=>{ if(!$('cu-name').value) $('cu-name').focus(); }, 0);
+}
 function supplierFormModal(existing, oldKey){
-  const s = existing || { id:null, name:'', phone:'', address:'', notes:'' };
-  return `
-  <div class="modal-bg" data-close="modal">
-    <div class="modal" data-stop>
-      <div class="modal-head"><h2>${existing? 'Edit Supplier':'Add Supplier'}</h2><button class="modal-close" data-close="modal">&times;</button></div>
-      ${existing ? `<div class="imei-hint" style="margin:-4px 0 12px 0;">Renaming a supplier updates the name on every purchase and payment recorded under it, so its ledger stays intact.</div>` : ''}
-      <div class="grid cols-2">
-        <div class="field"><label>Supplier Name</label><input type="text" id="su-name" value="${esc(s.name)}" placeholder="e.g. Reliance Distributors"></div>
-        <div class="field"><label>Phone Number</label><input type="tel" id="su-phone" value="${esc(s.phone)}"></div>
-      </div>
-      <div class="field"><label>Address (optional)</label><input type="text" id="su-address" value="${esc(s.address)}"></div>
-      <div class="field"><label>Notes (optional)</label><textarea id="su-notes" rows="2">${esc(s.notes)}</textarea></div>
-      <div style="text-align:right; margin-top:8px;">
-        <button class="btn ghost" data-close="modal">Cancel</button>
-        <button class="btn primary" data-action="save-supplier" data-id="${s.id||''}" data-oldkey="${esc(oldKey||'')}">Save Supplier</button>
-      </div>
-    </div>
-  </div>`;
+  return customerFormModal(existing, 'Sundry Creditors', oldKey);
 }
 function paymentFormModal(key,name,type){
   return `
@@ -6927,6 +7085,9 @@ function attachHandlers(){
   main.querySelectorAll('[data-action="ledger-tab"]').forEach(b=>b.addEventListener('click', ()=>{ ledgerTab = b.dataset.tab; ledgerSearch=''; render(); }));
   const ledgerSearchInp = main.querySelector('#ledger-search');
   if(ledgerSearchInp) ledgerSearchInp.addEventListener('input', e=>{ ledgerSearch = e.target.value; render(); });
+  main.querySelectorAll('[data-action="create-ledger"]').forEach(b=>b.addEventListener('click', ()=> openModal(customerFormModal(null))));
+  main.querySelectorAll('[data-action="alter-account"]').forEach(b=>b.addEventListener('click', ()=>{ const a = state.accounts.find(x=>x.id===b.dataset.id); openModal(customerFormModal(a, a.under)); }));
+  main.querySelectorAll('[data-action="del-account"]').forEach(b=>b.addEventListener('click', ()=>{ if(!confirm('Delete this ledger?')) return; state.accounts = state.accounts.filter(x=>x.id!==b.dataset.id); saveState(); render(); }));
   const addCustomerBtn = main.querySelector('[data-action="add-customer"]');
   if(addCustomerBtn) addCustomerBtn.addEventListener('click', ()=> openModal(customerFormModal(null)));
   main.querySelectorAll('[data-action="edit-customer"]').forEach(b=>b.addEventListener('click', ()=>{
@@ -7377,7 +7538,7 @@ function psCreate(){
   }
   psHide();
   if(kind==='customer'){ openModal(customerFormModal(null)); const n = document.getElementById('cu-name'); if(n && q) n.value = q; }
-  else { openModal(supplierFormModal(null, null)); const n = document.getElementById('su-name'); if(n && q) n.value = q; }
+  else { openModal(supplierFormModal(null, null)); const n = document.getElementById('cu-name'); if(n && q) n.value = q; }
 }
 function psFocusFirstItem(sel){
   const f = [...document.querySelectorAll(sel)].find(x=>!x.value) || document.querySelector(sel);
@@ -7464,6 +7625,7 @@ function psPick(item){
 
 function attachModalHandlers(){
   const root = document.getElementById('modal-root');
+  wireLedgerForm(root);
   root.querySelectorAll('[data-close="modal"]').forEach(el=>el.addEventListener('click', closeModal));
   root.querySelectorAll('[data-stop]').forEach(el=>el.addEventListener('click', e=>e.stopPropagation()));
 
@@ -7489,6 +7651,9 @@ function attachModalHandlers(){
       stock: Number(document.getElementById('p-stock').value)||0,
       minStock: Number(document.getElementById('p-minstock').value)||2,
     };
+    Object.entries({ itemType:'type', description:'desc', barcode:'barcode', use:'use', unit:'unit', taxability:'tax', active:'active' })
+      .forEach(([k,f])=>{ data[k] = document.getElementById('p-'+f).value.trim(); });
+    data.gstRate = Number(document.getElementById('p-gst').value)||0;
     if(id){
       const p = productById(id);
       p.openingStock = (Number(p.openingStock)||0) + data.stock - (Number(p.stock)||0);
@@ -7777,6 +7942,9 @@ function attachModalHandlers(){
       email: document.getElementById('cu-email').value.trim(),
       notes: document.getElementById('cu-notes').value.trim(),
     };
+    Object.entries({ billByBill:'billwise', voucherLimit:'limit', linkedParty:'linked', mailingName:'mailname', city:'city', state:'state', pincode:'pin', whatsapp:'wa', pan:'pan', regType:'regtype', gstin:'gstin', dob:'dob', anniversary:'anniv' })
+      .forEach(([k,f])=>{ data[k] = document.getElementById('cu-'+f).value.trim(); });
+    data.openingBal = (Math.abs(Number(document.getElementById('cu-opening').value))||0) * (document.getElementById('cu-drcr').value==='Cr'?-1:1);
     const id = saveCustomerBtn.dataset.id;
     if(id){
       const c = (state.customers||[]).find(x=>x.id===id);
