@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="2026.12.18-3">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="app-version" content="2026.12.25-1">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0b1b3a">
@@ -1552,7 +1552,7 @@ body #login-screen{ min-height:100vh; min-height:100dvh; width:100%; padding:0; 
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.17-11</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.25-1</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -4045,7 +4045,7 @@ function render(){
   else if(activeTab==='daybook') main.innerHTML = viewDayBook();
   else if(isRestoCo() && activeTab==='restpos'){ if(!document.getElementById('resto-frame')) main.innerHTML = viewResto(); }
   else if(isMedCo() && /^med/.test(activeTab)) main.innerHTML = medView();
-  else if(activeTab==='dashboard') main.innerHTML = viewGateway();
+  else if(activeTab==='dashboard') main.innerHTML = bzmOn() ? viewMobileHome() : viewGateway();
   else if(activeTab==='overview') main.innerHTML = viewDashboard();
   else if(activeTab==='company') main.innerHTML = isAdmin() ? viewCompany() : viewDashboard();
   else if(activeTab==='products') main.innerHTML = viewProducts();
@@ -4060,6 +4060,7 @@ function render(){
   if(!isPlatformMode()) attachHandlers();
   mountResto();
   attachDayBook();
+  bzmAfter();
   if(focusInfo){
     const el = document.getElementById(focusInfo.id);
     if(el && typeof el.focus==='function'){
@@ -9829,6 +9830,210 @@ document.addEventListener('keydown', function(e){
   activeTab = (k==='r') ? 'receipt' : 'payment'; render();
   const f = document.getElementById(k==='r'?'rc-party':'py-party'); if(f) f.focus();
 }, true);
+
+/* =========================================================
+   MOBILE APP VIEW (phones only, <= 760px)
+   Display + navigation only; billing/save logic is unchanged.
+   ========================================================= */
+var bzmMQ = window.matchMedia('(max-width:760px)');
+var bzmHide = false, bzmLastTab = '';
+try{ bzmHide = localStorage.getItem('bzmHide') === '1'; }catch(e){}
+
+var BZM_IC = {
+  products:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  ledger:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.500-5s5.500 1.500 6.500 5M16 5a3.500 3.500 0 010 6.500M18 15.500c2 .7 3 2.200 3.500 4.500"/>',
+  company:'<path d="M4 21V5l8-2v18M12 9h8v12M2 21h20M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2"/>',
+  sales:'<path d="M3 4h2l2.500 11h11l2-8H6"/><circle cx="9" cy="19.500" r="1.400"/><circle cx="17" cy="19.500" r="1.400"/>',
+  purchase:'<path d="M3 7h11v10H3zM14 11h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.700"/><circle cx="17" cy="18" r="1.700"/>',
+  receipt:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  payment:'<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
+  imei:'<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18h2"/>',
+  users:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.500-4 4.500-6 8-6s6.500 2 8 6"/>',
+  backup:'<path d="M7 18a4.500 4.500 0 01-.5-9 6 6 0 0111.5 1.500 3.800 3.800 0 01-.5 7.500M12 20v-8M9 15l3-3 3 3"/>',
+  daybook:'<path d="M5 3h13v18H7a2 2 0 01-2-2zM5 19a2 2 0 012-2h11"/>',
+  reports:'<path d="M4 20h16M7 17v-6M12 17V5M17 17v-9"/>',
+  home:'<path d="M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6"/>',
+  menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+  more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  eye:'<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  wallet:'<path d="M4 7h16v13H4zM4 7l12-3v3M15 13h5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  next:'<path d="M9 5l7 7-7 7"/>',
+  other:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'
+};
+function bzmSvg(n){
+  var alias = { restpos:'sales', medbill:'sales', medpurchase:'purchase', medstock:'products', medbills:'daybook', medexpiry:'imei', medreports:'reports', meddash:'reports', overview:'reports', quit:'back' };
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (BZM_IC[n] || BZM_IC[alias[n]] || BZM_IC.other) + '</svg>';
+}
+function bzmOn(){ return bzmMQ.matches && !!currentUser && !isPlatformMode(); }
+
+function bzmTotals(){
+  var today = todayISO(), med = state.med || {}, cash = 0, bank = 0;
+  var add = function(mode, amt){ amt = Number(amt)||0; if(!amt) return; if(/upi|card|bank|cheque|online|neft|wallet/i.test(mode||'')) bank += amt; else cash += amt; };
+  (state.sales||[]).forEach(function(s){ add(s.paymentMode, s.paid); });
+  (med.sales||[]).forEach(function(s){ add(s.mode, s.paid); });
+  ((state.rest && state.rest.settledBills)||[]).forEach(function(b){ add(b.paymentMode, b.grandTotal); });
+  (state.purchases||[]).forEach(function(p){ add('', -(Number(p.paid)||0)); });
+  (med.purchases||[]).forEach(function(p){ add('', -(Number(p.paid)||0)); });
+  (state.payments||[]).forEach(function(p){ add(p.mode, (p.partyType==='customer'?1:-1) * (Number(p.amount)||0)); });
+  var ret = 0;
+  (state.ledgerEntries||[]).forEach(function(l){
+    if(l.kind==='payment') add('', (l.partyType==='customer'?1:-1) * (Number(l.amount)||0));
+    if(l.kind==='return' && l.partyType==='customer' && l.date===today) ret += Number(l.amount)||0;
+  });
+  var todays = dbCollect().filter(function(e){ return e.type==='Sales' && e.date===today; });
+  return { sale: todays.reduce(function(a,e){ return a+e.dr; },0), bills: todays.length, returns: ret, cash: cash, bank: bank };
+}
+
+function viewMobileHome(){
+  var co = state.company || {}, t = bzmTotals(), now = new Date();
+  var h = now.getHours(), greet = h<12 ? 'Good morning' : h<17 ? 'Good afternoon' : 'Good evening';
+  var uname = currentUser.username, ini = (uname.split(/[\s._-]+/).map(function(w){return w[0]||'';}).join('').slice(0,2)||'U').toUpperCase();
+  var role = currentUser.superAdmin ? 'Super Admin' : currentUser.role==='admin' ? 'Admin' : 'Staff';
+  var time = now.toLocaleTimeString('en-US',{ hour:'numeric', minute:'2-digit' });
+  var coName = co.name || 'My Shop', branch = co.branch || co.city || 'Main Branch';
+  var amt = function(n){ return bzmHide ? '••••••' : money(n); };
+  var secs = '', open = false;
+  gwItems().forEach(function(x){
+    if(x.sec){ if(open) secs += '</div>'; secs += '<h3 class="bzm-sec">'+esc(x.sec)+'</h3><div class="bzm-list">'; open = true; }
+    else if(x.t && x.t!=='quit') secs += '<button type="button" class="bzm-row" data-gw="'+x.t+'"><span class="bzm-ic">'+bzmSvg(x.t)+'</span><span>'+esc(x.l)+'</span><span class="bzm-chev">'+bzmSvg('next')+'</span></button>';
+  });
+  if(open) secs += '</div>';
+  return '<div class="bzm-home">'
+    + '<div class="bzm-hero"><div class="bzm-herotop"><span class="bzm-logo">B</span><span class="bzm-pill">Bill<b>zen</b> Desk</span>'
+    +   '<button type="button" class="bzm-round" data-bzm="more" aria-label="Menu">'+bzmSvg('menu')+'</button>'
+    +   '<button type="button" class="bzm-av" data-bzm="more" aria-label="Account">'+esc(ini)+'</button></div>'
+    +   '<div class="bzm-greet">'+greet+' · '+role+' · '+time+'</div><div class="bzm-name">'+esc(uname)+'</div>'
+    +   '<form class="bzm-search" id="bzm-search"><span>'+bzmSvg('search')+'</span><input type="search" id="bzm-q" enterkeyhint="search" autocomplete="off" aria-label="Search" placeholder="Product, IMEI, customer, supplier"></form></div>'
+    + '<div class="bzm-card bzm-co"><span class="bzm-colog">'+esc(coName.charAt(0).toUpperCase())+'</span><span class="bzm-cotx"><b>'+esc(coName)+'</b><small>Company</small></span><span class="bzm-branch">'+esc(branch)+'</span></div>'
+    + '<div class="bzm-stats">'
+    +   '<div class="bzm-card"><span class="bzm-ic warm">'+bzmSvg('sales')+'</span><small>TODAY\'S SALE</small><strong>'+amt(t.sale)+'</strong><i class="bzm-bar"></i><em>'+t.bills+' bill'+(t.bills===1?'':'s')+'<br>Returns '+amt(t.returns)+'</em></div>'
+    +   '<div class="bzm-card"><span class="bzm-ic">'+bzmSvg('wallet')+'</span><button type="button" class="bzm-eye" data-bzm="eye" aria-pressed="'+bzmHide+'" aria-label="Show or hide amounts">'+bzmSvg('eye')+'</button><small>CASH + BANK</small><strong>'+amt(t.cash+t.bank)+'</strong><dl><dt>Cash</dt><dd>'+amt(t.cash)+'</dd><dt>Bank</dt><dd>'+amt(t.bank)+'</dd></dl></div>'
+    + '</div><div class="bzm-notice" id="bzm-notice" hidden></div>' + secs + '</div>';
+}
+
+function bzmVoucherItems(){
+  if(isRestoCo()) return [['restpos','Restaurant Billing']];
+  if(isMedCo()) return [['medbill','Medicine Sale'],['medpurchase','Purchase / Batch']];
+  return [['sales','Sale Bill'],['purchase','Purchase'],['receipt','Receipt'],['payment','Payment']];
+}
+function bzmReportTab(){ return isRestoCo() ? 'daybook' : isMedCo() ? 'medreports' : 'reports'; }
+
+function bzmSheet(kind){
+  var el = document.getElementById('bzm-sheet');
+  var items, extra = '';
+  if(kind==='voucher') items = bzmVoucherItems();
+  else{
+    items = gwItems().filter(function(x){ return x.t && x.t!=='quit'; }).map(function(x){ return [x.t, x.l]; });
+    var ver = document.getElementById('ver-btn');
+    extra = '<div class="bzm-foot"><button type="button" data-bzm="update">'+esc(ver?ver.textContent:'Check for update')+'</button><button type="button" data-bzm="signout">Sign out</button></div>';
+  }
+  el.innerHTML = '<div class="bzm-dim" data-bzm="close"></div><div class="bzm-panel" role="dialog" aria-label="'+(kind==='voucher'?'New voucher':'All menu')+'"><div class="bzm-grab"></div><h4>'+(kind==='voucher'?'New voucher':esc(currentUser.username))+'</h4><div class="bzm-grid">'
+    + items.map(function(i){ return '<button type="button" data-bzm="go" data-t="'+i[0]+'"><span class="bzm-ic">'+bzmSvg(i[0])+'</span>'+esc(i[1])+'</button>'; }).join('') + '</div>' + extra + '</div>';
+  el.hidden = false;
+  bzmGuard();
+}
+// One extra history entry at most, so the phone's back button never needs repeated presses.
+function bzmGuard(){ if(!(history.state && history.state.bzm)) history.pushState({ bzm:1 }, ''); }
+function bzmCloseSheet(){ var el = document.getElementById('bzm-sheet'); if(el) el.hidden = true; }
+
+function bzmSaveTarget(){
+  var q = { sales:'[data-action="save-sale"]', purchase:'[data-action="save-purchase"]', receipt:'[data-action="save-voucher-pay"]', payment:'[data-action="save-voucher-pay"]', medbill:'[data-med="b-save"]', medpurchase:'[data-med="p-save"]' }[activeTab];
+  return q ? document.querySelector('#main ' + q) : null;
+}
+function bzmSaveBar(){
+  var bar = document.getElementById('bzm-save'); if(!bar) return;
+  var btn = bzmOn() ? bzmSaveTarget() : null;
+  document.body.classList.toggle('bzm-billing', !!btn);
+  if(!btn){ bar.hidden = true; return; }
+  var label = 'Total', val = '';
+  var txt = function(id){ var e = document.getElementById(id); return e ? e.textContent : ''; };
+  if(activeTab==='sales') val = txt('sa-billtotal');
+  else if(activeTab==='purchase') val = txt('pu-total');
+  else if(activeTab==='receipt' || activeTab==='payment'){ label = 'Amount'; var a = document.getElementById('vp-amount'); val = money(a ? a.value : 0); }
+  else if(activeTab==='medbill' && medDraft) val = money(medDraftTotals(medDraft).total);
+  else if(activeTab==='medpurchase'){ label = ''; }
+  var verb = { sales:'Generate Bill', purchase:'Save Purchase', receipt:'Save Receipt', payment:'Save Payment', medbill: btn.textContent, medpurchase:'Save Purchase' }[activeTab];
+  var html = '<div><small>'+label+'</small><strong>'+esc(val)+'</strong></div><button type="button" data-bzm="save">'+esc(verb)+'</button>';
+  if(bar.dataset.h !== html){ bar.dataset.h = html; bar.innerHTML = html; }
+  bar.hidden = false;
+}
+
+function bzmAfter(){
+  var on = bzmOn(), changed = bzmLastTab !== activeTab;
+  document.body.classList.toggle('bzm', on);
+  document.body.classList.toggle('bzm-home-on', on && activeTab==='dashboard');
+  bzmCloseSheet();
+  var main = document.getElementById('main');
+  if(on){
+    var it = navItems().find(function(x){ return x.id===activeTab; });
+    document.getElementById('bzm-title').textContent = it ? it.label : (state.company.name || 'Billzen');
+    var cur = activeTab===bzmReportTab() && activeTab!=='daybook' ? 'reports' : activeTab;
+    document.querySelectorAll('#bzm-nav [data-nav]').forEach(function(b){ b.classList.toggle('on', b.dataset.nav===cur); });
+    if(changed){
+      document.querySelector('#app .wrap').scrollTop = 0; main.scrollTop = 0;
+      if(activeTab!=='dashboard') bzmGuard();
+    }
+  }
+  var note = document.getElementById('bzm-notice'), banner = document.getElementById('val-banner');
+  if(note && banner){ note.innerHTML = banner.innerHTML; note.hidden = !banner.innerHTML; }
+  bzmLastTab = currentUser ? activeTab : '';
+  bzmSaveBar();
+}
+
+(function bzmInit(){
+  var app = document.getElementById('app'), wrap = app.querySelector('.wrap'), main = document.getElementById('main');
+  wrap.insertAdjacentHTML('beforebegin', '<div id="bzm-top"><button type="button" data-bzm="home" aria-label="Back to Desk">'+bzmSvg('back')+'</button><span id="bzm-title"></span><button type="button" data-bzm="more" aria-label="Menu">'+bzmSvg('menu')+'</button></div>');
+  app.insertAdjacentHTML('beforeend', '<div id="bzm-save" hidden></div>'
+    + '<nav id="bzm-nav" aria-label="Main">'
+    + '<button type="button" data-bzm="home" data-nav="dashboard">'+bzmSvg('home')+'<span>Desk</span></button>'
+    + '<button type="button" data-bzm="daybook" data-nav="daybook">'+bzmSvg('daybook')+'<span>Day Book</span></button>'
+    + '<button type="button" class="bzm-fab" data-bzm="voucher"><i>'+bzmSvg('plus')+'</i><span>Voucher</span></button>'
+    + '<button type="button" data-bzm="reports" data-nav="reports">'+bzmSvg('reports')+'<span>Reports</span></button>'
+    + '<button type="button" data-bzm="more">'+bzmSvg('more')+'<span>More</span></button></nav>'
+    + '<div id="bzm-sheet" hidden></div>');
+  var go = function(t){ bzmCloseSheet(); gwRun(t); };
+  app.addEventListener('click', function(e){
+    var b = e.target.closest('[data-bzm]'); if(!b) return;
+    var a = b.dataset.bzm;
+    if(a==='home') go('dashboard');
+    else if(a==='daybook') go('daybook');
+    else if(a==='reports') go(bzmReportTab());
+    else if(a==='voucher' || a==='more') bzmSheet(a);
+    else if(a==='close') bzmCloseSheet();
+    else if(a==='go') go(b.dataset.t);
+    else if(a==='eye'){ bzmHide = !bzmHide; try{ localStorage.setItem('bzmHide', bzmHide?'1':'0'); }catch(x){} render(); }
+    else if(a==='signout'){ bzmCloseSheet(); document.getElementById('signout-btn').click(); }
+    else if(a==='update'){ bzmCloseSheet(); document.getElementById('ver-btn').click(); }
+    else if(a==='save'){ var t = bzmSaveTarget(); if(t) t.click(); }
+  });
+  app.addEventListener('submit', function(e){
+    if(e.target.id!=='bzm-search') return;
+    e.preventDefault();
+    var q = document.getElementById('bzm-q');
+    if(q.value.trim() && !globalFind(q.value)){ q.value = ''; q.placeholder = 'No match found'; }
+  });
+  // Phone back button: close the open sheet / popup, otherwise return to Desk.
+  window.addEventListener('popstate', function(){
+    if(!bzmOn()) return;
+    var sh = document.getElementById('bzm-sheet');
+    if(!sh.hidden){ bzmCloseSheet(); if(activeTab!=='dashboard') bzmGuard(); return; }
+    if(document.getElementById('modal-root').innerHTML.trim()){ closeModal(); bzmGuard(); return; }
+    if(activeTab!=='dashboard'){ activeTab = 'dashboard'; render(); }
+  });
+  // Keep the bottom Total up to date while typing / adding rows.
+  var queued = false, later = function(){ if(queued) return; queued = true; requestAnimationFrame(function(){ queued = false; bzmSaveBar(); }); };
+  new MutationObserver(later).observe(main, { childList:true, subtree:true, characterData:true });
+  main.addEventListener('input', later);
+  // Hide the bottom bars while the on-screen keyboard is open.
+  var typing = function(el){ return !!el && el.matches && el.matches('input:not([type=date]):not([type=checkbox]):not([type=radio]), textarea'); };
+  document.addEventListener('focusin', function(e){ if(typing(e.target)) document.body.classList.add('bzm-typing'); });
+  document.addEventListener('focusout', function(){ setTimeout(function(){ if(!typing(document.activeElement)) document.body.classList.remove('bzm-typing'); }, 120); });
+  var flip = function(){ if(currentUser) render(); };
+  if(bzmMQ.addEventListener) bzmMQ.addEventListener('change', flip); else bzmMQ.addListener(flip);
+})();
 </script>
 
 <style>
@@ -9951,5 +10156,150 @@ body.resto-on #resto-frame{ flex:1; width:100%; height:100%; border:0; backgroun
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(false); });
 })();
 </script>
+<style id="bzm-style">
+/* ================= MOBILE APP VIEW (phones only) ================= */
+#bzm-top,#bzm-nav,#bzm-save,#bzm-sheet{ display:none; }
+@media screen and (max-width:760px){
+  body.bzm{ --bz-blue:#2457d6; --bz-blue-d:#0b1b3a; --bz-or:#2457d6; --bz-ink:#101830; --bz-mut:#5f6f89; --navh:calc(64px + env(safe-area-inset-bottom,0px)); background:#f3f7fb; }
+  body.bzm #app{ height:100vh; height:100dvh; flex-direction:column; overflow:hidden; }
+  body.bzm #app > .eb-header, body.bzm .pagebar, body.bzm #companies, body.bzm #sidebar{ display:none !important; }
+  body.bzm #app .wrap{ display:block; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:0; background:#f3f7fb; -webkit-overflow-scrolling:touch; }
+  body.bzm #main{ display:block; width:100%; max-width:100%; height:auto; overflow:visible; min-height:0; margin:0; padding:10px 10px calc(var(--navh) + 36px) !important; box-sizing:border-box; }
+  body.bzm #val-banner{ flex:none; }
+  body.bzm.resto-on #app .wrap{ display:flex; padding-bottom:var(--navh); }
+  body.bzm.resto-on #main{ display:flex; padding:0 !important; height:100%; }
+  body.bzm button{ touch-action:manipulation; font-family:inherit; }
+  body.bzm svg{ width:22px; height:22px; flex:none; }
+
+  /* page top bar */
+  body.bzm:not(.bzm-home-on) #bzm-top{ display:flex; flex:none; align-items:center; gap:8px; padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px; background:var(--bz-blue-d); color:#fff; }
+  #bzm-top button{ width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.16); color:#fff; display:flex; align-items:center; justify-content:center; flex:none; }
+  #bzm-title{ flex:1; font-weight:800; font-size:17px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  /* Desk (home) */
+  body.bzm-home-on #main{ padding:0 0 calc(var(--navh) + 36px) !important; }
+  body.bzm-home-on #val-banner{ order:0; }
+  .bzm-hero{ color:#fff; padding:calc(16px + env(safe-area-inset-top,0px)) 16px 58px; background:radial-gradient(rgba(255,255,255,.16) 1.4px,transparent 1.6px) 0 0/18px 18px, linear-gradient(160deg,var(--bz-blue-d),#1e40af 65%,#2563eb); border-radius:0 0 50% 50% / 0 0 26px 26px; }
+  .bzm-herotop{ display:flex; align-items:center; gap:10px; margin-bottom:20px; }
+  .bzm-logo{ width:40px; height:40px; border-radius:12px; background:#fff; color:var(--bz-blue); font-weight:900; font-size:21px; display:flex; align-items:center; justify-content:center; flex:none; box-shadow:0 4px 12px rgba(0,0,0,.18); }
+  .bzm-pill{ background:#fff; color:var(--bz-blue-d); font-weight:800; font-size:18px; padding:7px 16px; border-radius:99px; white-space:nowrap; margin-right:auto; }
+  .bzm-pill b{ color:var(--bz-blue); }
+  .bzm-round,.bzm-av{ width:40px; height:40px; border-radius:50%; border:0; color:#fff; display:flex; align-items:center; justify-content:center; flex:none; padding:0; }
+  .bzm-round{ background:rgba(255,255,255,.18); }
+  .bzm-av{ background:var(--bz-or); font-weight:800; font-size:14px; }
+  .bzm-greet{ font-size:13.5px; font-weight:600; opacity:.85; }
+  .bzm-name{ font-size:26px; font-weight:900; line-height:1.2; margin:2px 0 14px; overflow-wrap:anywhere; }
+  .bzm-search{ display:flex; align-items:center; gap:10px; margin:0; background:#fff; border:2px solid var(--bz-or); border-radius:99px; padding:3px 14px; color:var(--bz-blue); }
+  body.bzm .bzm-search input{ flex:1; min-width:0; width:100%; min-height:44px; border:0; outline:0; background:transparent; font-size:16px; padding:0; margin:0; box-shadow:none; color:var(--bz-ink); }
+  .bzm-card{ background:#fff; border-radius:22px; box-shadow:0 6px 20px rgba(16,40,80,.08); }
+  .bzm-co{ position:relative; display:flex; align-items:center; gap:12px; margin:-36px 16px 12px; padding:16px; }
+  .bzm-colog{ width:48px; height:48px; border-radius:14px; background:linear-gradient(135deg,var(--bz-blue-d),#2563eb); color:#fff; font-weight:900; font-size:22px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .bzm-cotx{ flex:1; min-width:0; }
+  .bzm-cotx b{ display:block; font-size:19px; font-weight:900; color:var(--bz-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bzm-cotx small{ color:var(--bz-mut); font-weight:600; font-size:13px; }
+  .bzm-branch{ background:#e8eefc; color:var(--bz-blue); font-weight:800; font-size:12.5px; padding:6px 12px; border-radius:99px; text-transform:uppercase; max-width:34%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bzm-stats{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; margin:0 16px; }
+  .bzm-stats .bzm-card{ position:relative; padding:14px; }
+  .bzm-stats small{ display:block; margin-top:12px; font-size:11px; font-weight:800; letter-spacing:.1em; color:var(--bz-mut); }
+  .bzm-stats strong{ display:block; font-size:clamp(15px,4.800vw,21px); font-weight:900; color:var(--bz-ink); margin:4px 0 6px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .bzm-stats em{ font-style:normal; font-size:12.5px; font-weight:600; color:var(--bz-mut); }
+  .bzm-bar{ display:block; height:7px; border-radius:9px; background:var(--bz-or); margin-bottom:8px; }
+  .bzm-stats dl{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 6px; margin:0; font-size:12px; font-variant-numeric:tabular-nums; }
+  .bzm-stats dt{ color:var(--bz-mut); font-weight:600; }
+  .bzm-stats dd{ margin:0; text-align:right; font-weight:800; color:var(--bz-ink); overflow-wrap:anywhere; }
+  .bzm-ic{ width:40px; height:40px; border-radius:12px; background:#e8eefc; color:var(--bz-blue); display:flex; align-items:center; justify-content:center; flex:none; }
+  .bzm-ic.warm{ background:#e8eefc; color:#1e40af; }
+  .bzm-eye{ position:absolute; top:12px; right:12px; width:40px; height:40px; border-radius:50%; border:0; background:#e8eefc; color:#334155; display:flex; align-items:center; justify-content:center; padding:0; }
+  .bzm-eye[aria-pressed="true"]{ background:#e8eefc; color:#1e40af; }
+  .bzm-sec{ margin:22px 26px 8px; font-size:12px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--bz-mut); }
+  .bzm-list{ margin:0 20px; background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 2px 10px rgba(16,40,80,.05); }
+  .bzm-row{ display:flex; align-items:center; gap:14px; width:100%; min-height:62px; padding:10px 14px; border:0; border-bottom:1px solid #edf1f6; background:#fff; text-align:left; font-size:16px; font-weight:600; color:var(--bz-ink); }
+  .bzm-row:last-child{ border-bottom:0; }
+  .bzm-row:active{ background:#eef3fd; }
+  .bzm-row > span:nth-child(2){ flex:1; min-width:0; }
+  .bzm-chev{ color:#b8c4d6; display:flex; }
+
+  /* bottom bar */
+  body.bzm #bzm-nav{ display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; z-index:40; background:#fff; border-top:1px solid #e3e9f1; padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px)); box-shadow:0 -4px 16px rgba(16,40,80,.07); }
+  #bzm-nav button{ display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; min-height:50px; border:0; background:none; padding:0; font-size:11.5px; font-weight:700; color:var(--bz-mut); }
+  #bzm-nav button.on{ color:var(--bz-blue); }
+  #bzm-nav .bzm-fab{ color:#1e40af; position:relative; }
+  #bzm-nav .bzm-fab i{ position:absolute; left:50%; top:-32px; transform:translateX(-50%); width:56px; height:56px; border-radius:50%; background:var(--bz-or); border:5px solid #fff; color:#fff; display:flex; align-items:center; justify-content:center; box-sizing:content-box; box-shadow:0 6px 18px rgba(36,87,214,.4); }
+  body.bzm #bzm-nav .bzm-fab svg{ width:28px; height:28px; }
+
+  body.bzm #bzm-top{ order:-1; }
+  body.bzm-home-on #val-banner{ display:none !important; }
+  .bzm-notice{ margin:12px 16px 0; padding:10px 12px; background:#fff6dd; border:1px solid #f3d38a; border-left:4px solid #f59e0b; border-radius:12px; color:#7a4b00; font-size:12.5px; font-weight:600; line-height:1.45; }
+  body.bzm .kpis{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; }
+  body.bzm .kpi{ min-width:0; }
+  body.bzm .kpi .value{ font-size:17px !important; overflow-wrap:anywhere; }
+
+  /* sheets */
+  body.bzm #bzm-sheet:not([hidden]){ display:block; position:fixed; inset:0; z-index:60; }
+  .bzm-dim{ position:absolute; inset:0; background:rgba(8,20,40,.5); }
+  .bzm-panel{ position:absolute; left:0; right:0; bottom:0; max-height:85dvh; overflow-y:auto; background:#fff; border-radius:24px 24px 0 0; padding:8px 14px calc(16px + env(safe-area-inset-bottom,0px)); }
+  .bzm-grab{ width:40px; height:5px; border-radius:9px; background:#d5dde9; margin:2px auto 10px; }
+  .bzm-panel h4{ margin:0 4px 12px; font-size:16px; color:var(--bz-ink); }
+  .bzm-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .bzm-grid button{ display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 4px; min-height:92px; border:1px solid #e8eef6; border-radius:16px; background:#fff; font-size:12px; font-weight:700; line-height:1.25; color:var(--bz-ink); }
+  .bzm-foot{ display:flex; gap:10px; margin-top:14px; }
+  .bzm-foot button{ flex:1; min-height:46px; border:1px solid #dbe4f0; border-radius:12px; background:#f6f9fd; font-weight:700; color:var(--bz-ink); }
+
+  /* ---------- billing screens ---------- */
+  body.bzm #bzm-save:not([hidden]){ display:flex; position:fixed; left:0; right:0; bottom:var(--navh); z-index:39; align-items:center; gap:12px; padding:9px 12px; background:#fff; border-top:1px solid #dbe4f0; box-shadow:0 -4px 14px rgba(16,40,80,.1); }
+  #bzm-save div{ flex:1; min-width:0; padding-right:36px; }
+  #bzm-save small{ display:block; font-size:11px; font-weight:700; color:var(--bz-mut); }
+  #bzm-save strong{ display:block; font-size:20px; font-weight:900; color:var(--bz-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #bzm-save button{ min-height:48px; padding:0 22px; border:0; border-radius:14px; background:var(--bz-or); color:#fff; font-weight:800; font-size:15px; }
+  body.bzm.bzm-billing #main{ padding-bottom:calc(var(--navh) + 100px) !important; }
+  body.bzm.bzm-billing #main [data-action^="save-"], body.bzm.bzm-billing #main [data-med="b-save"], body.bzm.bzm-billing #main [data-med="p-save"]{ display:none; }
+  body.bzm.bzm-typing #bzm-nav, body.bzm.bzm-typing #bzm-save{ display:none !important; }
+
+  body.bzm .vch{ margin:0; border:0; border-radius:16px; overflow:hidden; box-shadow:0 4px 16px rgba(16,40,80,.08); }
+  body.bzm .vch-title{ padding:10px 12px; font-size:13px; }
+  body.bzm .vch-title > span:nth-child(2){ display:none; }
+  body.bzm .vch-link{ min-height:36px; white-space:nowrap; }
+  body.bzm .vch-pill, body.bzm .vch-keys{ display:none; }
+  body.bzm .vch-body{ padding:12px; }
+  body.bzm .vch-top{ display:block; }
+  body.bzm .vch-party{ max-width:none; }
+  body.bzm .vch-r{ grid-template-columns:104px 0 minmax(0,1fr); gap:6px; margin-bottom:8px; }
+  body.bzm .vch-r > span:nth-child(2):not(.vch-pay){ visibility:hidden; }
+  body.bzm .vch-r input, body.bzm .vch-r select{ width:100%; box-sizing:border-box; }
+  body.bzm .vch-wg{ grid-template-columns:72px minmax(0,1fr) !important; }
+  body.bzm .vch .itemhead{ display:grid; grid-template-columns:1fr 1fr 1fr 34px; gap:6px; padding:6px; }
+  body.bzm #sale-item-rows ~ *, body.bzm .tgrid{ min-width:0; }
+  body.bzm .tgrid .itemhead > div{ display:none; }
+  body.bzm .tgrid .itemhead > div:nth-child(n+3):nth-child(-n+5){ display:block; }
+  body.bzm .tgrid .itemhead > div:nth-child(5){ text-align:right; }
+  body.bzm .tgrid .itemrow{ display:grid; grid-template-columns:1fr 1fr 1fr 34px; grid-template-areas:"product product product rm" "qty price total total"; gap:6px; padding:8px 6px; margin:0; }
+  body.bzm .tgrid .itemrow > *{ min-width:0; width:100%; box-sizing:border-box; }
+  body.bzm .tgrid .itemrow > :nth-child(5){ width:34px; min-height:40px; font-size:22px; }
+  body.bzm [data-action="sa-add-row"], body.bzm [data-action="pu-add-row"]{ width:100%; border:1.5px dashed var(--bz-blue); color:var(--bz-blue); margin:8px 0 !important; }
+  body.bzm .vch-foot{ display:block; }
+  body.bzm .vch-tot{ width:100%; font-size:14px; }
+  body.bzm .vch-tot .vch-r{ grid-template-columns:90px minmax(0,1fr); }
+  body.bzm .vch-tot input, body.bzm .vch-tot select{ height:42px !important; font-size:16px !important; }
+  body.bzm .vch-tot .vch-r input#sa-discount{ width:130px; }
+  body.bzm .vch-tot .vch-pay input{ width:50%; }
+  /* receipt / payment: pending bills as cards */
+  body.bzm #vp-bills .itemrow{ display:grid; grid-template-columns:1fr 1fr !important; grid-template-areas:none; gap:4px 10px; }
+  body.bzm #vp-bills .itemrow > *{ grid-area:auto; min-width:0; text-align:left !important; }
+  body.bzm #vp-bills .itemrow > :nth-child(3)::before{ content:"Total "; color:#64748b; }
+  body.bzm #vp-bills .itemrow > :nth-child(4)::before{ content:"Pending "; color:#64748b; }
+  body.bzm #vp-bills .itemrow > :nth-child(5){ grid-column:1 / -1; }
+  body.bzm #vp-bills input{ width:100%; box-sizing:border-box; }
+  body.bzm #vp-bills + .imei-hint + .vch-foot{ display:none; }
+  body.bzm #vp-bills ~ .itemhead, body.bzm .vch-body > .itemhead{ display:none; }
+
+  /* medicine billing + general pages */
+  body.bzm .grid.cols-2, body.bzm .grid.cols-3, body.bzm .grid.cols-4{ grid-template-columns:minmax(0,1fr); }
+  body.bzm .field[style*="span 2"]{ grid-column:auto !important; }
+  body.bzm .card{ border-radius:16px; overflow-x:auto; }
+  body.bzm .card input:not([type=checkbox]):not([type=radio]), body.bzm .card select{ max-width:100%; box-sizing:border-box; }
+  body.bzm .pagehead{ padding:2px 2px 0; margin-bottom:12px; }
+  body.bzm #upd-card, body.bzm ~ #upd-card{ bottom:calc(var(--navh) + 12px); }
+}
+</style>
 </body>
 </html>
