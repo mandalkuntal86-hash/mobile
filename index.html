@@ -6,7 +6,7 @@
 <meta name="app-version" content="2026.12.25-5">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
-<meta name="theme-color" content="#0b1b3a">
+<meta name="theme-color" content="#0f316a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Billzen">
@@ -10588,6 +10588,66 @@ html body #login-screen .bz-full, html body #companies .inf-brand{ display:block
 html body #companies .inf-brand > *{ display:none !important; }
 html body #login-screen .bz-art{ max-height:calc(100vh - 250px); }
 @media (max-width:760px){ html body #login-screen .bz-full{ width:120px; } html body #login-screen .bz-logo{ padding:6px 8px; } }
+}
+</style>
+<style id="color-theme">
+/* ===== Colour theme: navy + indigo-to-teal gradient (screen only, printed bills unchanged) ===== */
+@media screen{
+  :root{ --bg:#f3f6fc; --ink:#12284c; --ink-soft:#64748b; --line:#e3eaf5; --accent:#2f49c6; --accent-soft:#e8ecfb;
+    --side-bg:#0d2c60; --side-bg-2:#103570; --side-active:#2a4c8a;
+    --navy:#0f316a; --grad:linear-gradient(105deg,#1c1c70 0%,#3a3fc0 48%,#2c9bc4 100%); }
+  html body{ background:var(--bg); }
+  html body .eb-header, html body .eb-header .topline, html body.home .eb-header, html body.home .eb-header .topline{ background:var(--navy); }
+  html body .btn.primary, html body #login-screen #login-submit, html body #bzm-save button{ background:linear-gradient(105deg,#2a2a9a,#3f55cc); border-color:#3a3fc0; color:#fff; }
+  html body .hero-panel{ background:var(--grad); border-radius:16px; }
+  html body .kpi{ border:1px solid var(--line); border-radius:12px; }
+  html body .kpi .value{ color:var(--ink); }
+  html body .kpi .sub{ color:#0e8fa8; font-weight:600; }
+  html body .kpi.bad .sub{ color:#d9363e; }
+  html body .kpi.good .sub{ color:#1f8a4c; }
+  html body .quick-card{ background:#fff; border-radius:12px; }
+  html body .quick-card .icon{ background:#f0444f; border-radius:11px; }
+  html body .quick-card:nth-child(2) .icon{ background:#4854c4; }
+  html body .quick-card:nth-child(3) .icon{ background:#43a866; }
+  html body .quick-card:nth-child(4) .icon{ background:#e8903a; }
+  html body .vch-title, html body:has(#main .vch) .vch-title{ background:var(--grad); }
+  html body .vch-pill, html body:has(#main .vch) .vch-pill{ background:var(--navy); }
+  html body .vch .itemhead, html body:has(#main .vch) .vch .itemhead{ background:#e8ecfb; border-color:#cbd5f3; }
+
+  /* login */
+  html body #login-screen .bz-visual{ background:linear-gradient(150deg,#0d2c60 0%,#1c1c70 30%,#3a3fc0 70%,#2c9bc4 100%); }
+}
+@media screen and (min-width:761px){
+  html body.home .eb-header{ border-bottom-color:#2c9bc4; }
+  html body.home .commands, html body:has(#main .vch) .commands{ background:var(--navy); border-color:var(--navy); }
+  html body.home .commands button, html body:has(#main .vch) .commands button{ background:transparent; border-color:rgba(255,255,255,.18); color:#e7eefc; }
+  html body.home .commands button:hover, html body:has(#main .vch) .commands button:hover{ background:#2a4c8a; color:#fff; }
+  html body.home .commands button *, html body:has(#main .vch) .commands button *{ color:#8fd3f0; }
+  html body.home .gw-item.on *{ color:#fff; }
+  html body.home .gw{ border-radius:14px; }
+  html body.home .gw-title{ background:var(--grad); padding:14px; }
+  html body.home .gw-item{ display:flex; align-items:center; gap:10px; padding:3px 32px; }
+  html body.home .gw-item::before{ content:""; width:10px; height:10px; border-radius:3px; flex:none; }
+  html body.home .gw-item{ white-space:pre; gap:0; }
+  html body.home .gw-item::before{ margin-right:10px; }
+  html body.home .gw-item.on{ background:var(--navy); box-shadow:inset 3px 0 0 #2c9bc4; }
+  html body:has(#main .vch) .navbtn.active{ background:var(--navy); border-color:var(--navy); }
+}
+@media screen and (max-width:760px){
+  html body.bzm{ --bz-blue:#2f49c6; --bz-blue-d:#0f316a; --bz-or:#3a3fc0; --bz-ink:#12284c; background:#f3f6fc; }
+  html body .bzm-hero{ background:linear-gradient(120deg,#1c1c70 0%,#3a3fc0 55%,#2c9bc4 100%); }
+  html body .bzm-bar{ background:linear-gradient(90deg,#3a3fc0,#2c9bc4); }
+  html body .bzm-stats em{ color:#0e8fa8; }
+  html body .bzm-ic{ color:#fff; background:#4854c4; }
+  html body .bzm-ic.warm{ background:#f0444f; color:#fff; }
+}
+@media screen{
+html body .bzm-row[data-gw="dashboard"] .bzm-ic,html body .bzm-grid button[data-t="dashboard"] .bzm-ic,html body .gw-item[data-gw="dashboard"]::before,html body .bzm-row[data-gw="sales"] .bzm-ic,html body .bzm-grid button[data-t="sales"] .bzm-ic,html body .gw-item[data-gw="sales"]::before,html body .bzm-row[data-gw="restpos"] .bzm-ic,html body .bzm-grid button[data-t="restpos"] .bzm-ic,html body .gw-item[data-gw="restpos"]::before,html body .bzm-row[data-gw="medbill"] .bzm-ic,html body .bzm-grid button[data-t="medbill"] .bzm-ic,html body .gw-item[data-gw="medbill"]::before,html body .bzm-row[data-gw="reports"] .bzm-ic,html body .bzm-grid button[data-t="reports"] .bzm-ic,html body .gw-item[data-gw="reports"]::before,html body .bzm-row[data-gw="medreports"] .bzm-ic,html body .bzm-grid button[data-t="medreports"] .bzm-ic,html body .gw-item[data-gw="medreports"]::before{ background:#f0444f; }
+html body .bzm-row[data-gw="purchase"] .bzm-ic,html body .bzm-grid button[data-t="purchase"] .bzm-ic,html body .gw-item[data-gw="purchase"]::before,html body .bzm-row[data-gw="medpurchase"] .bzm-ic,html body .bzm-grid button[data-t="medpurchase"] .bzm-ic,html body .gw-item[data-gw="medpurchase"]::before,html body .bzm-row[data-gw="products"] .bzm-ic,html body .bzm-grid button[data-t="products"] .bzm-ic,html body .gw-item[data-gw="products"]::before,html body .bzm-row[data-gw="medstock"] .bzm-ic,html body .bzm-grid button[data-t="medstock"] .bzm-ic,html body .gw-item[data-gw="medstock"]::before{ background:#4854c4; }
+html body .bzm-row[data-gw="receipt"] .bzm-ic,html body .bzm-grid button[data-t="receipt"] .bzm-ic,html body .gw-item[data-gw="receipt"]::before,html body .bzm-row[data-gw="ledger"] .bzm-ic,html body .bzm-grid button[data-t="ledger"] .bzm-ic,html body .gw-item[data-gw="ledger"]::before,html body .bzm-row[data-gw="accounts"] .bzm-ic,html body .bzm-grid button[data-t="accounts"] .bzm-ic,html body .gw-item[data-gw="accounts"]::before{ background:#43a866; }
+html body .bzm-row[data-gw="payment"] .bzm-ic,html body .bzm-grid button[data-t="payment"] .bzm-ic,html body .gw-item[data-gw="payment"]::before{ background:#e58a8a; }
+html body .bzm-row[data-gw="company"] .bzm-ic,html body .bzm-grid button[data-t="company"] .bzm-ic,html body .gw-item[data-gw="company"]::before,html body .bzm-row[data-gw="customers"] .bzm-ic,html body .bzm-grid button[data-t="customers"] .bzm-ic,html body .gw-item[data-gw="customers"]::before,html body .bzm-row[data-gw="parties"] .bzm-ic,html body .bzm-grid button[data-t="parties"] .bzm-ic,html body .gw-item[data-gw="parties"]::before,html body .bzm-row[data-gw="daybook"] .bzm-ic,html body .bzm-grid button[data-t="daybook"] .bzm-ic,html body .gw-item[data-gw="daybook"]::before,html body .bzm-row[data-gw="medbills"] .bzm-ic,html body .bzm-grid button[data-t="medbills"] .bzm-ic,html body .gw-item[data-gw="medbills"]::before{ background:#e8903a; }
+html body .bzm-row[data-gw="users"] .bzm-ic,html body .bzm-grid button[data-t="users"] .bzm-ic,html body .gw-item[data-gw="users"]::before,html body .bzm-row[data-gw="backup"] .bzm-ic,html body .bzm-grid button[data-t="backup"] .bzm-ic,html body .gw-item[data-gw="backup"]::before,html body .bzm-row[data-gw="imei"] .bzm-ic,html body .bzm-grid button[data-t="imei"] .bzm-ic,html body .gw-item[data-gw="imei"]::before,html body .bzm-row[data-gw="medexpiry"] .bzm-ic,html body .bzm-grid button[data-t="medexpiry"] .bzm-ic,html body .gw-item[data-gw="medexpiry"]::before{ background:#705c62; }
 }
 </style>
 </body>
