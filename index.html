@@ -1477,6 +1477,131 @@ body #login-screen{ min-height:100vh; min-height:100dvh; width:100%; padding:0; 
   #login-screen .bz-side{ flex:1 0 auto; position:relative; margin-top:-22px; border-radius:24px 24px 0 0; align-items:flex-start; padding:28px 26px calc(24px + env(safe-area-inset-bottom,0px)); }
 }
 </style>
+<style>
+/* desktop gateway layout */
+@media screen and (min-width:761px){
+html body.home .eb-header{box-shadow:none;border-bottom:3px solid #f97316;background:#0369a1}
+html body.home .eb-header .topline{background:#0369a1;height:38px;min-height:38px;padding:0 10px;border:0}
+html body.home .eb-header .brand::before{display:none}
+html body.home .eb-header .brand{font-size:15px}
+html body.home .hdr-co{flex:1;text-align:center;font-weight:700;color:#fff;display:block}
+html body.home .eb-header .find{max-width:330px;height:28px;min-height:28px;border-radius:99px;background:#fff;color:#0f172a;border:2px solid #f97316}
+html body.home .eb-header .find::placeholder{color:#64748b}
+html body.home .commands,html body.home .pagebar{display:none}
+html body.home .wrap{display:flex;flex-direction:row;min-height:0;background:#f0f8ff}
+html body.home #companies{order:1;display:flex;flex-direction:column;flex:0 0 44%;width:44%;max-width:none;max-height:none;background:#fff;border:0;border-right:1px solid #dbe7f3;border-radius:0;box-shadow:none;margin:0;padding:14px 18px;overflow:auto}
+html body.home .inf-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 10px;margin:0;border:0;border-bottom:1px solid #e2edf7;background:none}
+html body.home .inf-row:nth-of-type(3){background:#f0f8ff;border-radius:6px}
+html body.home .inf-row .r{text-align:right}
+html body.home .inf-row small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;color:#0369a1;margin-bottom:6px}
+html body.home .inf-row strong{font-size:16px;color:#1e293b}
+html body.home .inf-row .chg{font-size:11px;margin-left:6px;padding:1px 6px;border:1px solid #7dc3ea;border-radius:3px;background:#fff;color:#0369a1;cursor:pointer}
+html body.home .inf-row .usr{display:flex;gap:9px;align-items:center}
+html body.home .inf-row .av{width:28px;height:28px;border-radius:50%;background:#f97316;color:#fff;font:700 11px/28px sans-serif;text-align:center}
+html body.home .inf-row em{display:block;font-style:normal;font-size:12px;color:#64748b}
+html body.home .inf-brand{margin-top:auto;display:flex;align-items:center;gap:10px;padding:14px 10px;color:#0369a1;font-size:16px}
+html body.home .inf-brand .mk{width:32px;height:32px;border-radius:8px;background:#0369a1;color:#fff;font:800 17px/32px sans-serif;text-align:center}
+html body.home #main{order:2;flex:1;display:flex;justify-content:center;align-items:flex-start;padding:32px 16px;background:#f0f8ff;max-width:none;overflow:auto}
+html body.home .gw-brandline{display:none}
+html body.home .gw{width:340px;background:#fff;transform:none;border:1px solid #cfe6f6;border-radius:6px;box-shadow:0 8px 24px rgba(3,105,161,.12);overflow:hidden}
+html body.home .gw-title{background:#0369a1;color:#fff;box-shadow:none;text-align:center;padding:8px;font-size:14px}
+html body.home .gw-sec{padding:12px 40px 2px;font-size:11px;font-weight:700;letter-spacing:.04em;color:#0ea5e9;text-align:left;text-transform:uppercase;border:0;background:none}
+html body.home .gw-item{padding:4px 40px;margin:0;border:0;border-radius:0;font-size:14px;text-align:left;background:#fff;color:#0f172a;box-shadow:none;transform:none;cursor:pointer}
+html body.home .gw-item:hover{background:#e6f4fd}
+html body.home .gw-item.on{background:#f97316;color:#fff;box-shadow:inset 3px 0 0 #c2410c}
+html body.home .gw-item.on *{color:#fff}
+html body.home #sidebar{order:3;width:170px;padding:8px 0;background:#f8fafc;border:0;border-left:1px solid #dbe7f3;overflow:auto}
+html body.home .navlist{gap:0}
+html body.home .navbtn{width:100%;border-radius:0;border-bottom:1px solid #e2edf7;padding:9px 12px;background:none;color:#0f172a;font-size:12.5px;box-shadow:none}
+html body.home .navbtn .ic,html body.home .navbtn::before{display:none}
+html body.home .navbtn:hover,html body.home .navbtn.active{background:#e6f4fd;color:#0369a1}
+}
+</style>
+<style>
+/* desktop voucher screens */
+@media screen and (min-width:761px){
+html body:has(#main .vch) .commands,html body:has(#main .vch) .pagebar,html body:has(#main .vch) #companies{display:none}
+html body:has(#main .vch) .wrap{display:flex;flex-direction:row;min-height:0}
+html body:has(#main .vch) #main{order:1;flex:1;min-width:0;max-width:none;padding:0;background:#fff;overflow:auto;display:flex;flex-direction:column}
+html body:has(#main .vch) #sidebar{order:2;width:160px;padding:6px;background:#dde8f0;border:0;border-left:1px solid #b9d3e8;overflow:auto}
+html body:has(#main .vch) .navlist{gap:3px}
+html body:has(#main .vch) .navbtn{width:100%;background:#fff;border:1px solid #b9cbd9;border-radius:3px;padding:5px 9px;font-size:12.5px;color:#10202e;box-shadow:none;transform:none}
+html body:has(#main .vch) .navbtn .ic,html body:has(#main .vch) .navbtn::before{display:none}
+html body:has(#main .vch) .navbtn.active{background:#fdeeb0;border-color:#d9a900;color:#10202e}
+html body:has(#main .vch) .vch{flex:1 0 auto;display:flex;flex-direction:column;margin:0;border:0;border-radius:0;font-size:13px}
+html body:has(#main .vch) .vch-title{padding:6px 10px;border-radius:0}
+html body:has(#main .vch) .vch-title span:nth-child(2){flex:1;text-align:center}
+html body:has(#main .vch) .vch-body{flex:1;display:flex;flex-direction:column;padding:6px 0 0}
+html body:has(#main .vch) .vch-top{padding:0 10px}
+html body:has(#main .vch) .vch-pill{margin:0 0 6px}
+html body:has(#main .vch) .vch-r{margin-bottom:1px}
+html body:has(#main .vch) .vch-r input,html body:has(#main .vch) .vch-r select,html body:has(#main .vch) .vch-wg input,html body:has(#main .vch) .vch-wg select{min-height:24px;height:24px;padding:1px 6px;border:1px solid transparent;border-radius:0;background:transparent;box-shadow:none;font-size:13px}
+html body:has(#main .vch) .vch input:focus,html body:has(#main .vch) .vch select:focus{background:#fff3c4;border-color:#e0b400;box-shadow:none}
+html body:has(#main .vch) .vch-walk{background:none;border:0;padding:0;margin:2px 0;color:#4a6076}
+html body:has(#main .vch) .vch-wh{display:none}
+html body:has(#main .vch) .vch-wg{gap:1px 8px}
+html body:has(#main .vch) .tgrid{flex:1 0 240px;margin:6px 0 0}
+html body:has(#main .vch) .vch .itemhead{background:#e3f0fa;margin:0}
+html body:has(#main .vch) .vch .itemrow{background:#fff;border-bottom:0}
+html body:has(#main .vch) .vch .itemrow:focus-within{background:#fff3c4}
+html body:has(#main .vch) .vch-foot{margin-top:auto;padding:4px 10px;border-top:1px solid #8fbfe0}
+html body:has(#main .vch) .vch-tot{width:620px;font-size:13px}
+html body:has(#main .vch) .vch-tot .vch-r{grid-template-columns:200px 1fr}
+html body:has(#main .vch) .vch-tot .vch-r em{font-family:"IBM Plex Mono",monospace}
+html body:has(#main .vch) .vch-tot .vch-r.big em{justify-self:end;min-width:130px;text-align:right;border-top:1px solid #10202e;border-bottom:3px double #10202e}
+html body:has(#main .vch) .vch-keys{padding:4px 10px}
+}
+</style>
+<style>
+/* shortcut bar on top + Billzen colours */
+@media screen and (min-width:761px){
+html body:has(#main .vch) .commands,html body.home .commands{display:flex;flex-wrap:wrap;height:auto;min-height:36px;gap:6px;padding:4px 10px;background:#fff;border-bottom:1px solid #e4e8f0}
+html body:has(#main .vch) .commands button,html body.home .commands button{background:#f4f6fa;border:1px solid #d3d9e6;border-radius:6px;color:#0b1b3a;font-size:12px;padding:3px 9px}
+html body:has(#main .vch) .commands button:hover,html body.home .commands button:hover{background:#e9efff;color:#2457d6}
+html body.home .eb-header,html body.home .eb-header .topline{background:#0b1b3a}
+html body.home .eb-header{border-bottom-color:#2457d6}
+html body.home .eb-header .find{border-color:#2457d6}
+html body.home .gw-title,html body.home .inf-brand .mk,html body.home .inf-row .av{background:#0b1b3a}
+html body.home .inf-row small,html body.home .inf-brand,html body.home .gw-sec,html body.home .inf-row .chg{color:#2457d6}
+html body.home .gw-item.on{background:#2457d6;box-shadow:inset 3px 0 0 #0b1b3a}
+html body.home .navbtn:hover,html body.home .navbtn.active{background:#e9efff;color:#2457d6}
+html body.home #main,html body.home .wrap{background:#f4f6fa}
+html body:has(#main .vch) .vch-title,html body:has(#main .vch) .vch-pill{background:#0b1b3a}
+html body:has(#main .vch) .vch .itemhead,html body:has(#main .vch) .vch-keys{background:#e9efff;border-color:#c5d3f5}
+html body:has(#main .vch) .tgrid,html body:has(#main .vch) .vch-foot{border-color:#c5d3f5}
+html body:has(#main .vch) #sidebar{background:#f4f6fa;border-left-color:#e4e8f0}
+html body:has(#main .vch) .navbtn{border-color:#d3d9e6;color:#0b1b3a}
+html body:has(#main .vch) .navbtn.active{background:#2457d6;border-color:#2457d6;color:#fff}
+html body:has(#pu-supplier) #main .vch ~ .card{display:none}
+}
+</style>
+<style>
+/* phone voucher entry */
+@media screen and (max-width:760px){
+html body.bzm .vch{border-radius:0;box-shadow:none;overflow:visible;margin:0 -4px}
+html body.bzm .vch-body{padding:10px 8px}
+html body.bzm .vch-top .vch-r{grid-template-columns:minmax(0,1fr);gap:3px;margin-bottom:10px}
+html body.bzm .vch-top .vch-r > span:nth-child(2){display:none}
+html body.bzm .vch-top .vch-r > b,html body.bzm .vch-wg label{font-size:12px;font-weight:700;color:#475569}
+html body.bzm .vch-top .vch-r > i{font-size:12px}
+html body.bzm .vch-wg{grid-template-columns:minmax(0,1fr) !important;gap:3px}
+html body.bzm .vch input:not([type=checkbox]),html body.bzm .vch select{width:100%;min-width:0;min-height:48px;font-size:16px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;box-sizing:border-box}
+html body.bzm .vch input:focus,html body.bzm .vch select:focus{border-color:#2457d6;box-shadow:0 0 0 3px rgba(36,87,214,.18)}
+html body.bzm .tgrid,html body.bzm .vch{counter-reset:line}
+html body.bzm .vch .itemrow[data-row]{counter-increment:line;background:#f8faff;border:1px solid #d6e0f5;border-radius:14px;padding:8px;margin:0 0 10px}
+html body.bzm .vch .itemrow[data-row]::before{content:"Item " counter(line);grid-column:1/-1;font-size:12px;font-weight:800;color:#2457d6}
+html body.bzm .tgrid .itemrow[data-row]{grid-template-areas:"no no no no" "product product product rm" "qty price total total"}
+html body.bzm .tgrid .itemrow[data-row]::before{grid-area:no}
+html body.bzm .tgrid .itemrow > :nth-child(4){text-align:right;align-self:center;font-size:16px;font-weight:800}
+html body.bzm .vch .itemrow .rm{min-height:48px;border-radius:12px;background:#fff1f2;color:#be123c;border:1px solid #fecdd3}
+html body.bzm .vch [data-action$="add-row"]{width:100%;min-height:46px;border-style:dashed}
+html body.bzm .vch-foot{background:#f4f6fa;border-radius:14px;padding:10px}
+html body.bzm .vch-tot input,html body.bzm .vch-tot select{height:46px !important;min-height:46px !important}
+html body.bzm .vch-tot [data-action="save-voucher-pay"]{float:none !important;width:100%;min-height:50px}
+html body.bzm #vp-bills .itemrow{border:1px solid #d6e0f5;border-radius:12px;padding:10px;margin-bottom:8px}
+html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
+}
+</style>
 </head>
 
 <body>
@@ -9967,6 +10092,9 @@ function bzmAfter(){
   bzmLastTab = currentUser ? activeTab : '';
   bzmSaveBar();
 }
+
+// number keypad for amounts on voucher screens
+document.addEventListener('focusin', function(e){ var t=e.target; if(t.type==='number' && t.closest('.vch')) t.inputMode='decimal'; });
 
 (function bzmInit(){
   var app = document.getElementById('app'), wrap = app.querySelector('.wrap'), main = document.getElementById('main');
