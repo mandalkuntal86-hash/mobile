@@ -1717,10 +1717,10 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <button type="button" data-go="dashboard"><kbd>Esc</kbd>: Gateway</button>
       <button type="button" data-go="sales"><kbd>F8</kbd>: New Sale</button>
       <button type="button" data-go="purchase"><kbd>F9</kbd>: New Purchase</button>
-      <button type="button" data-go="receipt"><kbd>Alt+R</kbd>: Receipt</button>
-      <button type="button" data-go="payment"><kbd>Alt+P</kbd>: Payment</button>
+      <button type="button" data-go="receipt"><kbd>F6</kbd>: Receipt</button>
+      <button type="button" data-go="payment"><kbd>F5</kbd>: Payment</button>
       <button type="button" data-go="products"><kbd>F4</kbd>: Stock</button>
-      <button type="button" data-go="ledger"><kbd>F5</kbd>: Ledger</button>
+      <button type="button" data-go="ledger"><kbd>Alt+L</kbd>: Ledger</button>
       <button type="button" data-go="reports"><kbd>F7</kbd>: Reports</button>
       <button type="button" id="help-btn"><kbd>F1</kbd>: Help</button>
     </nav>
@@ -3927,7 +3927,7 @@ function renderShell(){
   const mt = document.getElementById('mt-title');
   if(mt && activeTab==='dashboard') mt.textContent = 'Gateway of Billzen';
   if(mt && activeTab==='overview') mt.textContent = 'Dashboard';
-  const FK = { company:'F3', products:'F4', ledger:'F5', imei:'F6', reports:'F7', sales:'F8', purchase:'F9' };
+  const FK = { company:'F3', products:'F4', ledger:'Alt+L', imei:'Alt+M', payment:'F5', receipt:'F6', reports:'F7', sales:'F8', purchase:'F9' };
   document.querySelectorAll('#navlist .navbtn').forEach(b=>{ const k=FK[b.dataset.tab], sp=b.lastElementChild; if(k && sp && !sp.textContent.startsWith(k)) sp.textContent = k+': '+sp.textContent; });
   const pane = document.getElementById('companies');
   if(!pane) return;
@@ -4011,10 +4011,10 @@ function gwRun(t){
     gwSel = Number(g.dataset.i);
     mainEl.querySelectorAll('.gw-item').forEach(x=>x.classList.toggle('on', x===g));
   });
-  const FKEYS = { F3:'company', F4:'products', F5:'ledger', F6:'imei', F7:'reports', F8:'sales', F9:'purchase' };
+  const FKEYS = { F3:'company', F4:'products', F5:'payment', F6:'receipt', F7:'reports', F8:'sales', F9:'purchase' };
   const modalOpen = ()=> document.getElementById('modal-root').innerHTML.trim()!=='';
   function helpModal(){
-    const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Customer / Supplier Ledger'],['F6','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
+    const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Payment'],['F6','Receipt'],['Alt+L','Customer / Supplier Ledger'],['Alt+M','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
       ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+R','Receipt voucher (money received from a customer)'],['Alt+P','Payment voucher (money paid to a supplier)'],['Alt+L','Party statement of the selected customer / supplier (Billing / Purchase)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
       ['\u2191 \u2193','Move in the Gateway menu'],['Enter / letter','Open the highlighted Gateway item / the highlighted letter']];
     openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Keyboard Shortcuts</h2><button class="modal-close" data-close="modal">&times;</button></div>
@@ -4033,6 +4033,7 @@ function gwRun(t){
       if(activeTab!=='dashboard'){ activeTab='dashboard'; render(); } return;
     }
     // F-keys
+    if(e.altKey && !e.ctrlKey && !e.metaKey && (e.code==='KeyL' || e.code==='KeyM') && !modalOpen()){ e.preventDefault(); activeTab = e.code==='KeyL' ? 'ledger' : 'imei'; render(); return; }
     if(k==='F1'){ e.preventDefault(); if(!modalOpen()) helpModal(); return; }
     if(k==='F2' && activeTab==='sales' && !modalOpen()){
       e.preventDefault();
@@ -4182,7 +4183,8 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
-  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos');
+  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos' || activeTab==='daybook');
+  document.body.classList.toggle('db-full', activeTab==='daybook');
   document.body.classList.toggle('resto-on', activeTab==='restpos');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
   if(ps.open && !(activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment')) psHide();
@@ -5132,10 +5134,10 @@ function saleItemRow(it,i){
       const stockNow = Number(prod.stock)||0;
       const negWarn = qty > stockNow
         ? `<div class="imei-hint" style="color:#a56a00; font-weight:600; margin:4px 0 8px 0;">Stock is ${stockNow} — this bill will take it to ${stockNow-qty} (negative billing allowed).</div>` : '';
-      const manualRows = it.manualImeis.map((val,ui)=>`<input type="text" class="sa-manual" data-i="${i}" data-u="${ui}" list="${listId}" value="${esc(val)}" placeholder="Type IMEI/SL No.${qty>1?` — unit ${ui+1}`:''}${tracked?'':' (optional)'}" autocomplete="off" ${tracked?'required':''}>`).join('');
-      imeiSection = `${negWarn}<div class="imei-box">
-        <label>IMEI/SL No. ${tracked?'<span style="color:var(--bad);">*</span> — required, type one per unit sold':'(optional)'} · type it, or pick one from stock</label>
-        <div style="display:flex; flex-direction:column; gap:6px;">${manualRows}</div>
+      const manualRows = it.manualImeis.map((val,ui)=>`<label class="sn-cell">${qty>1?`<span>${ui+1}.</span>`:''}<input type="text" class="sa-manual" data-i="${i}" data-u="${ui}" list="${listId}" value="${esc(val)}" aria-label="IMEI/SL No. unit ${ui+1}" autocomplete="off" ${tracked?'required':''}></label>`).join('');
+      imeiSection = `${negWarn}<div class="sn-line">
+        <div class="sn-title">${tracked?'IMEI/SL No. <b>*</b>':'IMEI/SL No. (optional)'} :</div>
+        <div class="sn-list">${manualRows}</div>
         <datalist id="${listId}">${availFree.map(u=>`<option value="${esc(u.imei)}">`).join('')}</datalist>
       </div>`;
     }
@@ -8958,7 +8960,8 @@ function isMedCo(){ return !!(state && state.company && state.company.businessTy
    Purchase & Receipt = Cr.
    ========================================================= */
 var dbPreset = 'today', dbFrom = '', dbTo = '', dbType = 'all', dbQ = '';
-const DB_TYPES = ['Sales','Purchase','Receipt','Payment','Ledger Entry'];
+const DB_TYPES = ['Sales','Purchase','Receipt','Payment','Contra','Ledger Entry'];
+var dbSel = 0, dbDesc = false;
 function dbRange(){
   const t = new Date(); t.setHours(0,0,0,0);
   const iso = d => localISO(d), add = (d,n)=>{ const x = new Date(d); x.setDate(x.getDate()+n); return x; };
@@ -8993,38 +8996,27 @@ function dbCollect(){
   });
   const rb = (state.rest && state.rest.settledBills) || [];
   rb.forEach(x=> add(x.timestamp,'Sales',x.billNumber,(x.guest||'Walk-in')+' ('+(x.orderType||'')+(x.table?' '+x.table:'')+')',x.paymentMode,Number(x.grandTotal)||0,0,'Restaurant bill','rest',x.id));
+  (state.contras||[]).forEach(x=> add(x.date,'Contra',x.no,x.to,'',x.amount,0,'From '+x.from+(x.note?' · '+x.note:''),'contra',x.id));
+  const all = {}; [state.sales,state.purchases,state.payments,state.ledgerEntries,state.contras,med.sales,med.purchases].forEach(l=>(l||[]).forEach(x=>all[x.id]=x));
+  out.forEach(e=>{ const x = all[e.id]||{}; e.by = x.createdBy||''; e.due = (e.type==='Sales'||e.type==='Purchase') && x.paid!==undefined ? Math.max(0,(e.dr||e.cr)-(Number(x.paid)||0)) : 0; });
   return out;
 }
 function dbRows(){
   const r = dbRange(), q = dbQ.trim().toLowerCase();
   return dbCollect().filter(e=> e.date>=r.from && e.date<=r.to && (dbType==='all' || e.type===dbType) &&
       (!q || nHas(e.no+' '+e.party+' '+e.type+' '+e.mode+' '+e.note, q)))
-    .sort((a,b)=> a.date.localeCompare(b.date));
+    .sort((a,b)=> (dbDesc?-1:1)*a.date.localeCompare(b.date));
 }
 function dbResults(){
-  const rows = dbRows(), r = dbRange();
-  const sum = t => rows.filter(e=>e.type===t).reduce((a,e)=>a+e.dr+e.cr,0);
-  const tdr = rows.reduce((a,e)=>a+e.dr,0), tcr = rows.reduce((a,e)=>a+e.cr,0);
-  const kpi = (l,v,c)=>`<div class="kpi ${c||''}"><div class="label">${l}</div><div class="value">${v}</div></div>`;
-  let body = '';
-  if(!rows.length){
-    body = `<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--ink-soft);">No transactions between ${fmtDate(r.from)} and ${fmtDate(r.to)}.</td></tr>`;
-  }else{
-    let cur = '', ddr = 0, dcr = 0;
-    const flush = ()=>{ if(cur) body += `<tr style="background:#f1f5f9;font-weight:700;"><td colspan="5" style="text-align:right;">Day total — ${fmtDate(cur)}</td><td class="num">${ddr?money(ddr):''}</td><td class="num">${dcr?money(dcr):''}</td><td class="db-act"></td></tr>`; };
-    rows.forEach((e,i)=>{
-      if(e.date!==cur){ flush(); cur = e.date; ddr = 0; dcr = 0; }
-      ddr += e.dr; dcr += e.cr;
-      body += `<tr><td>${fmtDate(e.date)}</td><td>${esc(e.type)}</td><td>${esc(e.no)}</td><td><strong>${esc(e.party)}</strong>${e.note?`<div style="font-size:11.5px;color:var(--ink-soft);">${esc(e.note)}</div>`:''}</td><td>${esc(e.mode)}</td><td class="num">${e.dr?money(e.dr):''}</td><td class="num">${e.cr?money(e.cr):''}</td><td class="db-act" style="white-space:nowrap;">${dbActions(e,i)}</td></tr>`;
-    });
-    flush();
-    body += `<tr style="font-weight:800;border-top:2px solid var(--ink);"><td colspan="5" style="text-align:right;">Grand Total (${rows.length} entries)</td><td class="num">${money(tdr)}</td><td class="num">${money(tcr)}</td><td class="db-act"></td></tr>`;
-  }
-  return `
-    <div class="kpis" style="grid-template-columns:repeat(5,1fr);">
-      ${kpi('Entries',rows.length,'info')}${kpi('Sales',money(sum('Sales')),'good')}${kpi('Purchases',money(sum('Purchase')))}${kpi('Receipts',money(sum('Receipt')),'good')}${kpi('Payments',money(sum('Payment')),'bad')}
-    </div>
-    <div class="card"><div style="overflow-x:auto;"><table id="db-table"><thead><tr><th>Date</th><th>Voucher Type</th><th>Voucher No.</th><th>Particulars</th><th>Mode</th><th class="num">Debit</th><th class="num">Credit</th><th class="db-act">Actions</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  const rows = dbRows(), r = dbRange(), keep = dbType;
+  dbType = 'all'; const all = dbRows(); dbType = keep;
+  const card = (t,l)=>{ const x = all.filter(e=>t==='all'||e.type===t); return `<button class="dbc ${dbType===t?'on':''}" data-dbt="${t}"><span>${l}</span><b>${t==='all'?x.length+' vouchers':money(x.reduce((a,e)=>a+e.dr+e.cr,0))}</b><span>${t==='all'?'Every voucher type':x.length+' vouchers'}</span></button>`; };
+  dbShown = rows; dbSel = Math.max(0, Math.min(dbSel, rows.length-1));
+  const tot = k=>money(rows.reduce((a,e)=>a+e[k],0));
+  return `<div class="dbcards">${card('all','All vouchers')}${DB_TYPES.map(t=>card(t,t==='Ledger Entry'?'Journal / Notes':t)).join('')}</div>
+  <div class="dbwrap"><table id="db-table"><thead><tr><th>Date</th><th>Particulars</th><th>Vch Type</th><th>Vch No.</th><th class="num">Debit Amount</th><th class="num">Credit Amount</th><th class="num">Due</th><th>Created by</th></tr></thead><tbody>
+  ${rows.map((e,i)=>`<tr data-row="${i}" class="${i===dbSel?'on':''}"><td>${fmtDate(e.date)}</td><td><b>${esc(e.party)}</b>${e.src==='contra'?` <small>${esc(e.note)}</small>`:''}</td><td>${e.type==='Ledger Entry'?'Journal':e.type==='Sales'?'Sale':e.type}${e.mode?` <i>${esc(e.mode)}</i>`:''}</td><td>${esc(e.no)}</td><td class="num">${e.dr?money(e.dr):''}</td><td class="num">${e.cr?money(e.cr):''}</td><td class="num dbdue">${e.due?money(e.due):''}</td><td>${esc(e.by)}</td></tr>`).join('') || `<tr><td colspan="8">No vouchers from ${fmtDate(r.from)} to ${fmtDate(r.to)}.</td></tr>`}
+  </tbody><tfoot><tr><td colspan="4" class="num">Total :</td><td class="num">${tot('dr')}</td><td class="num">${tot('cr')}</td><td class="num dbdue">${tot('due')}</td><td></td></tr></tfoot></table></div>`;
 }
 
 var dbShown = [];
@@ -9068,6 +9060,11 @@ function dbAct(a,e){
   const adm = isAdmin();
   if((a==='edit'||a==='del') && !adm){ alert('Only an admin can '+(a==='edit'?'edit':'delete')+' this entry.'); return; }
   switch(e.src){
+    case 'contra':
+      if(a==='print') dbVoucherPrint(e);
+      else if(a==='edit') contraModal(e.id);
+      else if(a==='del' && confirm('Delete this contra voucher?')){ state.contras = state.contras.filter(c=>c.id!==e.id); saveState(); render(); }
+      break;
     case 'sale':
       if(a==='print') printInvoice(e.id);
       else if(a==='edit'){ ledgerReturn = false; historyReturn = null; openEditSale(e.id); }
@@ -9103,6 +9100,7 @@ function dbNewEntry(){
     ...(rest ? [] : [['purchase','Purchase Entry','Record a purchase from a supplier']]),
     ['receipt','Receipt','Money received from a customer'],
     ['payment','Payment','Money paid to a supplier'],
+    ['contra','Contra','Cash deposit, withdrawal or bank transfer'],
     ['cust','Customer Ledger Entry','Opening balance, debit/credit note, discount…'],
     ['supp','Supplier Ledger Entry','Opening balance, charge, credit note…'],
   ];
@@ -9114,47 +9112,82 @@ function dbNewEntry(){
     else if(k==='purchase'){ activeTab = med ? 'medpurchase' : 'purchase'; render(); }
     else if(k==='receipt') openModal(ledgerEntryModal('customer','','','payment',null,''));
     else if(k==='payment') openModal(ledgerEntryModal('supplier','','','payment',null,''));
+    else if(k==='contra') contraModal();
     else if(k==='cust') openModal(ledgerEntryModal('customer','','','bill',null,''));
     else if(k==='supp') openModal(ledgerEntryModal('supplier','','','bill',null,''));
   }));
 }
 
-function viewDayBook(){
-  const r = dbRange(), P = [['today','Today'],['yesterday','Yesterday'],['week','This Week'],['last7','Last 7 Days'],['month','This Month'],['lastmonth','Last Month'],['quarter','This Quarter'],['fy','This Financial Year'],['custom','Custom Dates']];
-  return `
-    <div class="pagehead"><div><h1>Day Book</h1><div class="desc">Every transaction in one place — ${fmtDate(r.from)}${r.from!==r.to?' to '+fmtDate(r.to):''}</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn primary" id="db-new">+ New Entry</button><button class="btn ghost" id="db-csv">Export CSV</button><button class="btn ghost" id="db-print">Print</button></div></div>
-    <div class="card" style="margin-bottom:14px;"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
-      <div class="field" style="margin:0;"><label>Period</label><select id="db-preset">${P.map(p=>`<option value="${p[0]}" ${dbPreset===p[0]?'selected':''}>${p[1]}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;"><label>From</label><input type="date" id="db-from" value="${r.from}"></div>
-      <div class="field" style="margin:0;"><label>To</label><input type="date" id="db-to" value="${r.to}"></div>
-      <div class="field" style="margin:0;"><label>Voucher type</label><select id="db-type"><option value="all">All types</option>${DB_TYPES.map(t=>`<option ${dbType===t?'selected':''}>${t}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;flex:1;min-width:160px;"><label>Search</label><input type="text" id="db-q" value="${esc(dbQ)}" placeholder="Party, bill no., mode…"></div>
-    </div></div>
-    <div id="db-out">${dbResults()}</div>`;
+function contraModal(id){
+  const x = (state.contras||[]).find(c=>c.id===id) || { date:todayISO(), from:'Cash', to:'', amount:'', note:'', no:String((state.contras||[]).reduce((m,c)=>Math.max(m,Number(c.no)||0),0)+1) };
+  const acc = ['Cash', ...(state.accounts||[]).filter(a=>/^(Bank|Cash)/.test(a.under)).map(a=>a.name)];
+  const sel = (i,v)=>`<select id="${i}"><option value="">Select…</option>${acc.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
+  const f = (l,h)=>`<div class="field"><label>${l}</label>${h}</div>`;
+  openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Contra Voucher No. ${esc(x.no)}</h2><button class="modal-close" data-close="modal">&times;</button></div>
+    ${f('Date',`<input type="date" id="ct-date" value="${x.date}">`)}${f('From account (Cr)',sel('ct-from',x.from))}${f('To account (Dr)',sel('ct-to',x.to))}
+    ${f('Amount (₹)',`<input type="number" id="ct-amt" min="0" value="${x.amount}">`)}${f('Narration',`<input type="text" id="ct-note" value="${esc(x.note)}">`)}
+    ${acc.length<2?'<p>Create a bank ledger first: Ledger → Other Ledgers → Create Ledger, under Bank Accounts.</p>':''}
+    <div style="text-align:right"><button class="btn primary" id="ct-save">Accept</button></div></div></div>`);
+  const g = i=>document.getElementById(i);
+  g('ct-date').focus();
+  g('ct-save').addEventListener('click',()=>{
+    const d = { date:g('ct-date').value, from:g('ct-from').value, to:g('ct-to').value, amount:Number(g('ct-amt').value)||0, note:g('ct-note').value.trim() };
+    if(!d.date || !d.from || !d.to || d.amount<=0){ alert('Enter date, both accounts and an amount.'); return; }
+    if(d.from===d.to){ alert('From and To accounts must be different.'); return; }
+    state.contras = state.contras || [];
+    if(id) Object.assign(state.contras.find(c=>c.id===id), d);
+    else state.contras.push({ id:uid('contra'), no:x.no, createdBy: currentUser ? currentUser.username : '', ...d });
+    saveState(); closeModal(); render();
+  });
 }
+function viewDayBook(){
+  const r = dbRange();
+  return `<div class="dbhead"><b>Day Book</b><span>${r.from===r.to?'For '+fmtDate(r.from):fmtDate(r.from)+' to '+fmtDate(r.to)}</span></div>
+  <div class="dbbar">${[['today','Today'],['yesterday','Yesterday'],['week','This Week'],['month','This Month'],['fy','This FY'],['custom','Alt+F2: Period']].map(p=>`<button class="dbp ${dbPreset===p[0]?'on':''}" data-dbp="${p[0]}">${p[1]}</button>`).join('')}
+    ${dbPreset==='custom'?`<input type="date" id="db-from" value="${r.from}"><input type="date" id="db-to" value="${r.to}">`:''}
+    <input type="text" id="db-q" value="${esc(dbQ)}" placeholder="Search party, voucher no. or mode">
+    <button class="dbp" data-dbk="sort">${dbDesc?'Newest':'Oldest'} first</button>
+    <select id="db-type"><option value="all">All Voucher Types</option>${DB_TYPES.map(t=>`<option ${dbType===t?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div id="db-out">${dbResults()}</div>
+  <div class="dbkeys">${[['back','Esc','Quit'],['edit','Enter','Alter'],['date','F2','Date'],['period','Alt+F2','Period'],['prev','-','Previous Date'],['next','+','Next Date'],['type','F4','Voucher Type'],['contra','Alt+N','Contra'],['payment','F5','Payment'],['receipt','F6','Receipt'],['new','Alt+I','Insert Vch'],['del','Alt+D','Delete'],['print','P','Print Vch'],['csv','E','Export']].map(k=>`<button data-dbk="${k[0]}"><b>${k[1]}</b>: ${k[2]}</button>`).join('')}</div>`;
+}
+function dbCmd(c){
+  const g = i=>document.getElementById(i), e = dbShown[dbSel];
+  if(c==='edit'||c==='del'||c==='print'){ if(e) dbAct(c==='edit'&&e.src==='rest'?'open':c, e); }
+  else if(c==='back'){ activeTab='dashboard'; render(); }
+  else if(c==='date'||c==='period'){ const r = dbRange(); dbFrom = r.from; dbTo = r.to; dbPreset = 'custom'; render(); document.getElementById('db-from').focus(); }
+  else if(c==='prev'||c==='next'){ const d = new Date(dbRange().from+'T00:00:00'); d.setDate(d.getDate()+(c==='next'?1:-1)); dbFrom = dbTo = localISO(d); dbPreset = 'custom'; render(); }
+  else if(c==='type') g('db-type').focus();
+  else if(c==='sort'){ dbDesc = !dbDesc; render(); }
+  else if(c==='contra') contraModal();
+  else if(c==='payment'){ activeTab='payment'; render(); }
+  else if(c==='receipt'){ activeTab='receipt'; render(); }
+  else if(c==='new') dbNewEntry();
+  else if(c==='csv') medCsv('daybook.csv', [['Date','Voucher Type','Voucher No.','Particulars','Debit','Credit','Due','Created by']].concat(dbRows().map(x=>[x.date,x.type,x.no,x.party,x.dr||'',x.cr||'',x.due||'',x.by])));
+}
+function dbMark(){ document.querySelectorAll('#db-table tr[data-row]').forEach((t,i)=>{ t.classList.toggle('on',i===dbSel); if(i===dbSel) t.scrollIntoView({block:'nearest'}); }); }
 function attachDayBook(){
   if(activeTab!=='daybook') return;
-  const g = id=>document.getElementById(id);
+  const g = id=>document.getElementById(id), main = g('main');
   const on = (id,ev,fn)=>{ const el = g(id); if(el) el.addEventListener(ev,fn); };
-  on('db-preset','change',e=>{ dbPreset = e.target.value; if(dbPreset==='custom'){ const r = dbRange(); dbFrom = r.from; dbTo = r.to; } render(); });
-  on('db-from','change',e=>{ dbFrom = e.target.value; dbTo = (g('db-to').value < dbFrom) ? dbFrom : g('db-to').value; dbPreset = 'custom'; render(); });
-  on('db-to','change',e=>{ dbTo = e.target.value; dbFrom = g('db-from').value; if(dbTo < dbFrom) dbFrom = dbTo; dbPreset = 'custom'; render(); });
+  main.querySelectorAll('[data-dbp]').forEach(b=>b.addEventListener('click',()=>{ if(b.dataset.dbp==='custom') return dbCmd('period'); dbPreset = b.dataset.dbp; render(); }));
+  main.querySelectorAll('[data-dbk]').forEach(b=>b.addEventListener('click',()=>dbCmd(b.dataset.dbk)));
+  ['db-from','db-to'].forEach(i=>on(i,'change',()=>{ dbFrom = g('db-from').value; dbTo = g('db-to').value < dbFrom ? dbFrom : g('db-to').value; render(); }));
   on('db-type','change',e=>{ dbType = e.target.value; render(); });
   on('db-q','input',e=>{ dbQ = e.target.value; g('db-out').innerHTML = dbResults(); });
-  on('db-new','click',dbNewEntry);
-  const out = g('db-out');
-  if(out) out.addEventListener('click',ev=>{ const bt = ev.target.closest('[data-dba]'); if(!bt) return; const e = dbShown[Number(bt.dataset.i)]; if(e) dbAct(bt.dataset.dba, e); });
-  on('db-csv','click',()=>{
-    const r = dbRange();
-    medCsv('daybook-'+r.from+'-to-'+r.to+'.csv', [['Date','Voucher Type','Voucher No.','Particulars','Mode','Debit','Credit','Note']].concat(dbRows().map(e=>[e.date,e.type,e.no,e.party,e.mode,e.dr||'',e.cr||'',e.note])));
-  });
-  on('db-print','click',()=>{
-    const r = dbRange(), w = window.open('','_blank'); if(!w){ alert('Allow pop-ups to print.'); return; }
-    w.document.write(`<html><head><title>Day Book</title><style>body{font:12px Arial;margin:18px}h2{margin:0}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}.num{text-align:right}.kpis,.kpi{display:inline-block;margin-right:14px}</style></head><body><h2>${esc(state.company.name||'')} — Day Book</h2><div>${fmtDate(r.from)}${r.from!==r.to?' to '+fmtDate(r.to):''}</div>${(()=>{ const d = document.createElement('div'); d.innerHTML = g('db-out').innerHTML; d.querySelectorAll('.db-act').forEach(n=>n.remove()); return d.innerHTML; })()}</body></html>`);
-    w.document.close(); w.focus(); setTimeout(()=>w.print(),300);
-  });
+  on('db-out','click',ev=>{ const c = ev.target.closest('[data-dbt]'), t = ev.target.closest('tr[data-row]'); if(c){ dbType = c.dataset.dbt; render(); } else if(t){ dbSel = Number(t.dataset.row); dbMark(); } });
+  on('db-out','dblclick',ev=>{ if(ev.target.closest('tr[data-row]')) dbCmd('edit'); });
 }
+document.addEventListener('keydown', e=>{
+  if(activeTab!=='daybook' || !document.getElementById('db-table') || document.getElementById('app').style.display==='none' || document.getElementById('modal-root').innerHTML.trim()) return;
+  if(/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName) && !/^F\d/.test(e.key)) return;
+  let c = '';
+  if(e.altKey) c = e.key==='F2'?'period':({KeyN:'contra',KeyI:'new',KeyD:'del'})[e.code];
+  else if(!e.ctrlKey && !e.metaKey) c = ({Enter:'edit',F2:'date',F4:'type','-':'prev','+':'next',p:'print',P:'print',e:'csv',E:'csv',ArrowUp:'up',ArrowDown:'down'})[e.key];
+  if(!c) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if(c==='up'||c==='down'){ dbSel = Math.max(0,Math.min(dbShown.length-1, dbSel+(c==='down'?1:-1))); dbMark(); } else dbCmd(c);
+}, true);
 
 /* =========================================================
    RESTAURANT MODULE  (business type = 'restaurant')
@@ -10656,6 +10689,32 @@ html body .bzm-row[data-gw="overview"] .bzm-ic,html body .gw-item[data-gw="overv
   html body.home .gw .gw-item.on, html body.home .gw .gw-item:hover{ background:#0f316a !important; color:#fff !important; box-shadow:inset 3px 0 0 #2c9bc4 !important; }
   html body.home .gw .gw-item.on span, html body.home .gw .gw-item.on b, html body.home .gw .gw-item:hover span, html body.home .gw .gw-item:hover b{ color:#fff !important; }
 }
+</style>
+<style>
+/* Tally-style compact serial number entry (sales bill) */
+html body .sn-line{ display:flex; align-items:flex-start; gap:8px; margin:0 0 6px 28px; }
+html body .sn-title{ font-size:12px; line-height:26px; white-space:nowrap; color:var(--ink-soft); }
+html body .sn-title b{ color:var(--bad); }
+html body .sn-list{ display:flex; flex-wrap:wrap; gap:4px 12px; flex:1; min-width:0; }
+html body .sn-cell{ display:flex; align-items:center; gap:4px; margin:0; width:230px; max-width:100%; }
+html body .sn-cell span{ font-size:11px; min-width:20px; text-align:right; color:var(--ink-soft); }
+html body .sn-cell input.sa-manual{ flex:1; min-width:0; width:100% !important; height:26px !important; min-height:0 !important; margin:0 !important; padding:2px 6px !important; font-size:13px !important; border-width:0 0 1px 0 !important; border-radius:0 !important; box-shadow:none !important; }
+@media (max-width:760px){ html body .sn-line{ margin-left:0; } html body .sn-cell input.sa-manual{ height:36px !important; font-size:16px !important; } }
+</style>
+<style>
+.dbhead,.dbbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.dbhead{justify-content:space-between;background:#03699f;color:#fff;padding:8px 12px;border-bottom:3px solid #f47c20}
+.dbbar .dbp{border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:20px;padding:4px 12px;cursor:pointer}.dbbar .dbp.on{background:#0d9bd8;color:#fff}
+html body .dbbar input,html body .dbbar select{width:auto;margin:0}html body .dbbar #db-q{flex:1;min-width:180px}
+.dbcards{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}.dbc{flex:1;min-width:130px;text-align:left;background:#fff;color:#1e293b;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;cursor:pointer}.dbc span{display:block;font-size:11px;color:#64748b}.dbc.on{border-color:#f47c20;box-shadow:inset 0 -3px #f47c20}
+.dbwrap{overflow:auto;max-height:55vh;background:#fff;color:#1e293b}html body #db-table{width:100%;border-collapse:collapse;font-size:13px}
+html body #db-table th{position:sticky;top:0;background:#e0f2fe;color:#075985}html body #db-table th,html body #db-table td{padding:7px 10px;white-space:nowrap}
+html body #db-table tbody tr{cursor:pointer}html body #db-table tbody tr.on td{background:#ffd23f}#db-table i{font-style:normal;font-size:11px;background:#dcfce7;border-radius:10px;padding:1px 7px}
+html body #db-table tfoot td{position:sticky;bottom:0;background:#fff;font-weight:700;border-top:1px solid #94a3b8}html body #db-table .num{text-align:right}html body #db-table .dbdue{color:#c2410c}
+.dbkeys{display:flex;flex-wrap:wrap;gap:6px;background:#e2e8f0;padding:8px}.dbkeys button{background:#fff;color:#1e293b;border:1px solid #cbd5e1;padding:5px 10px;cursor:pointer}.dbkeys b{color:#03699f}
+</style>
+<style>
+html body.db-full #main{ max-width:none !important; width:100% !important; margin:0 !important; padding:8px !important; box-sizing:border-box; }
+@media (min-width:761px){ html body.db-full .dbwrap{ height:calc(100vh - 390px); min-height:220px; max-height:none; } }
 </style>
 </body>
 </html>
