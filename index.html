@@ -1719,6 +1719,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <button type="button" data-go="purchase"><kbd>F9</kbd>: New Purchase</button>
       <button type="button" data-go="receipt"><kbd>F6</kbd>: Receipt</button>
       <button type="button" data-go="payment"><kbd>F5</kbd>: Payment</button>
+      <button type="button" data-go="contra"><kbd>Alt+N</kbd>: Contra</button>
       <button type="button" data-go="products"><kbd>F4</kbd>: Stock</button>
       <button type="button" data-go="ledger"><kbd>Alt+L</kbd>: Ledger</button>
       <button type="button" data-go="reports"><kbd>F7</kbd>: Reports</button>
@@ -3853,6 +3854,7 @@ const NAV_ITEMS = [
   { id:'purchase', label:'Purchase Entry', ic:'&#128230;' },
   { id:'receipt', label:'Receipt (from customer)', ic:'&#128176;' },
   { id:'payment', label:'Payment (to supplier)', ic:'&#128184;' },
+  { id:'contra', label:'Contra', ic:'&#128260;' },
   { id:'products', label:'Products & Stock', ic:'&#128241;' },
   { id:'imei', label:'IMEI/SL No. Tracking', ic:'&#128270;' },
   { id:'ledger', label:'Customer Ledger', ic:'&#128218;' },
@@ -4014,7 +4016,7 @@ function gwRun(t){
   const FKEYS = { F3:'company', F4:'products', F5:'payment', F6:'receipt', F7:'reports', F8:'sales', F9:'purchase' };
   const modalOpen = ()=> document.getElementById('modal-root').innerHTML.trim()!=='';
   function helpModal(){
-    const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Payment'],['F6','Receipt'],['Alt+L','Customer / Supplier Ledger'],['Alt+M','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
+    const rows = [['F1','This help'],['F2','Bill date (Billing / Sale)'],['F3','Company Setup'],['F4','Products & Stock'],['F5','Payment'],['F6','Receipt'],['Alt+N','Contra'],['Alt+L','Customer / Supplier Ledger'],['Alt+M','IMEI/SL No. Tracking'],['F7','Monthly Reports'],['F8','Billing / Sale'],['F9','Purchase Entry'],
       ['Esc','Go back (closes a popup first, then returns to the Gateway)'],['Backspace','Previous field when empty / at start'],['Alt+F','Search'],['Alt+I','Add item (Billing / Sale)'],['Alt+R','Receipt voucher (money received from a customer)'],['Alt+P','Payment voucher (money paid to a supplier)'],['Alt+L','Party statement of the selected customer / supplier (Billing / Purchase)'],['Alt+S','Product history — all purchases & sales (Billing / Purchase)'],['Customer / Supplier search','Type in the party name: \u2191\u2193 move, Enter select, Alt+C create, Esc close'],['Item search','Type in an item field: \u2191\u2193 move, Enter select, Ctrl+\u2191\u2193 In / Out of Stock, Alt+C create new item, Esc close'],['Ctrl+A','Accept / Save the current form'],['Enter','Select / next field'],
       ['\u2191 \u2193','Move in the Gateway menu'],['Enter / letter','Open the highlighted Gateway item / the highlighted letter']];
     openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Keyboard Shortcuts</h2><button class="modal-close" data-close="modal">&times;</button></div>
@@ -4033,7 +4035,7 @@ function gwRun(t){
       if(activeTab!=='dashboard'){ activeTab='dashboard'; render(); } return;
     }
     // F-keys
-    if(e.altKey && !e.ctrlKey && !e.metaKey && (e.code==='KeyL' || e.code==='KeyM') && !modalOpen()){ e.preventDefault(); activeTab = e.code==='KeyL' ? 'ledger' : 'imei'; render(); return; }
+    if(e.altKey && !e.ctrlKey && !e.metaKey && ((e.code==='KeyL' && !/^(sales|purchase|receipt|payment)$/.test(activeTab)) || e.code==='KeyM' || e.code==='KeyN') && !modalOpen()){ e.preventDefault(); if(e.code==='KeyN') contraModal(); else { activeTab = e.code==='KeyL' ? 'ledger' : 'imei'; render(); } return; }
     if(k==='F1'){ e.preventDefault(); if(!modalOpen()) helpModal(); return; }
     if(k==='F2' && activeTab==='sales' && !modalOpen()){
       e.preventDefault();
@@ -4183,7 +4185,7 @@ function gwRun(t){
    ========================================================= */
 function render(){
   billCache = {};
-  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos' || activeTab==='daybook');
+  document.body.classList.toggle('no-side', activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment' || activeTab==='restpos' || activeTab==='daybook' || activeTab==='contra');
   document.body.classList.toggle('db-full', activeTab==='daybook');
   document.body.classList.toggle('resto-on', activeTab==='restpos');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
@@ -4218,6 +4220,7 @@ function render(){
   else if(activeTab==='purchase') main.innerHTML = viewPurchase();
   else if(activeTab==='sales') main.innerHTML = viewSales();
   else if(activeTab==='receipt' || activeTab==='payment') main.innerHTML = viewVoucherPay(activeTab);
+  else if(activeTab==='contra') main.innerHTML = viewContra();
   else if(activeTab==='imei') main.innerHTML = viewImei();
   else if(activeTab==='ledger') main.innerHTML = viewLedger();
   else if(activeTab==='reports') main.innerHTML = viewReports();
@@ -9118,28 +9121,51 @@ function dbNewEntry(){
   }));
 }
 
+var ctDraft = null;
+function contraNew(){ return { id:'', date:todayISO(), from:'Cash', to:'', amount:'', note:'', no:String((state.contras||[]).reduce((m,c)=>Math.max(m,Number(c.no)||0),0)+1) }; }
 function contraModal(id){
-  const x = (state.contras||[]).find(c=>c.id===id) || { date:todayISO(), from:'Cash', to:'', amount:'', note:'', no:String((state.contras||[]).reduce((m,c)=>Math.max(m,Number(c.no)||0),0)+1) };
-  const acc = ['Cash', ...(state.accounts||[]).filter(a=>/^(Bank|Cash)/.test(a.under)).map(a=>a.name)];
-  const sel = (i,v)=>`<select id="${i}"><option value="">Select…</option>${acc.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
-  const f = (l,h)=>`<div class="field"><label>${l}</label>${h}</div>`;
-  openModal(`<div class="modal-bg" data-close="modal"><div class="modal" data-stop><div class="modal-head"><h2>Contra Voucher No. ${esc(x.no)}</h2><button class="modal-close" data-close="modal">&times;</button></div>
-    ${f('Date',`<input type="date" id="ct-date" value="${x.date}">`)}${f('From account (Cr)',sel('ct-from',x.from))}${f('To account (Dr)',sel('ct-to',x.to))}
-    ${f('Amount (₹)',`<input type="number" id="ct-amt" min="0" value="${x.amount}">`)}${f('Narration',`<input type="text" id="ct-note" value="${esc(x.note)}">`)}
-    ${acc.length<2?'<p>Create a bank ledger first: Ledger → Other Ledgers → Create Ledger, under Bank Accounts.</p>':''}
-    <div style="text-align:right"><button class="btn primary" id="ct-save">Accept</button></div></div></div>`);
-  const g = i=>document.getElementById(i);
-  g('ct-date').focus();
-  g('ct-save').addEventListener('click',()=>{
-    const d = { date:g('ct-date').value, from:g('ct-from').value, to:g('ct-to').value, amount:Number(g('ct-amt').value)||0, note:g('ct-note').value.trim() };
-    if(!d.date || !d.from || !d.to || d.amount<=0){ alert('Enter date, both accounts and an amount.'); return; }
-    if(d.from===d.to){ alert('From and To accounts must be different.'); return; }
-    state.contras = state.contras || [];
-    if(id) Object.assign(state.contras.find(c=>c.id===id), d);
-    else state.contras.push({ id:uid('contra'), no:x.no, createdBy: currentUser ? currentUser.username : '', ...d });
-    saveState(); closeModal(); render();
-  });
+  const x = (state.contras||[]).find(c=>c.id===id);
+  ctDraft = x ? { ...x } : contraNew();
+  activeTab = 'contra'; render();
+  const el = document.getElementById('ct-to'); if(el) el.focus();
 }
+function viewContra(){
+  if(!ctDraft) ctDraft = contraNew();
+  const d = ctDraft, acc = ['Cash', ...(state.accounts||[]).filter(a=>/^(Bank|Cash)/.test(a.under)).map(a=>a.name)];
+  const sel = (i,v)=>`<select id="${i}" data-ct="${i.slice(3)}"><option value="">Select account</option>${acc.map(a=>`<option ${a===v?'selected':''}>${esc(a)}</option>`).join('')}</select>`;
+  const row = (l,h)=>`<div class="vch-r"><b>${l}</b><span>:</span>${h}</div>`;
+  return `<div class="vch">
+    <div class="vch-title"><span>Contra Voucher ${d.id?'Alteration':'Creation'}</span><span>${esc((state.company||{}).name||'')}</span><span></span></div>
+    <div class="vch-body">
+      <span class="vch-pill">Contra</span> <b>No. ${esc(d.no)}</b>
+      <div class="vch-top">
+        <div class="vch-party">${row('To account (Dr)',sel('ct-to',d.to))}${row('From account (Cr)',sel('ct-from',d.from))}</div>
+        <div class="vch-meta">${row('Date',`<input type="date" id="ct-date" data-ct="date" value="${d.date}">`)}</div>
+      </div>
+      <div class="vch-walk" style="max-width:640px;margin-top:8px;"><div class="vch-wg" style="grid-template-columns:110px 1fr;">
+        <label>Amount ₹</label><input type="number" id="ct-amount" data-ct="amount" min="0" value="${esc(d.amount)}" placeholder="0" style="font-weight:700;">
+        <label>Narration</label><input type="text" id="ct-note" data-ct="note" value="${esc(d.note)}" placeholder="optional">
+      </div></div>
+      ${acc.length<2?'<div class="imei-hint" style="padding:12px 6px;">Create a bank ledger first: Ledger → Other Ledgers → Create Ledger, under Bank Accounts.</div>':''}
+      <div class="vch-foot"><div class="vch-tot"><button class="btn sm primary" data-action="save-contra" style="float:right;padding:5px 18px;">Save Contra (Ctrl+A)</button></div></div>
+    </div>
+    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Ctrl+A</b> save &nbsp; <b>Esc</b> back</div>
+  </div>`;
+}
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{ if(activeTab==='contra' && ctDraft && e.target.dataset && e.target.dataset.ct) ctDraft[e.target.dataset.ct] = e.target.value; }));
+document.addEventListener('click',e=>{
+  if(!e.target.closest || !e.target.closest('[data-action="save-contra"]')) return;
+  const d = ctDraft, amount = Number(d.amount)||0;
+  if(!d.date || !d.from || !d.to || amount<=0){ alert('Enter date, both accounts and an amount.'); return; }
+  if(d.from===d.to){ alert('From and To accounts must be different.'); return; }
+  if(d.id && !isAdmin()){ alert('Only an admin can edit this entry.'); return; }
+  state.contras = state.contras || [];
+  const data = { date:d.date, from:d.from, to:d.to, amount, note:d.note.trim() };
+  const old = state.contras.find(c=>c.id===d.id);
+  if(old) Object.assign(old, data);
+  else state.contras.push({ id:uid('contra'), no:contraNew().no, createdBy: currentUser ? currentUser.username : '', ...data });
+  saveState(); ctDraft = null; if(old) activeTab = 'daybook'; render();
+});
 function viewDayBook(){
   const r = dbRange();
   return `<div class="dbhead"><b>Day Book</b><span>${r.from===r.to?'For '+fmtDate(r.from):fmtDate(r.from)+' to '+fmtDate(r.to)}</span></div>
