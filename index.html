@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="2026.12.27-8">
+<meta name="app-version" content="2026.12.27-9">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0f316a">
@@ -1705,7 +1705,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-8</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-9</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -7747,15 +7747,13 @@ function psPick(item){
       <div class="lk-role">${currentUser.role==='admin'?'Admin':'Staff'}${state.company && state.company.name ? ' · '+esc(state.company.name) : ''}</div>
       <div class="lk-pill">${reason} · ${at}</div>
       <input type="password" id="lk-key" placeholder="PIN or password" autocomplete="off">
-      <input type="password" id="lk-new" placeholder="New PIN, 4-8 digits (optional)" inputmode="numeric" maxlength="8" autocomplete="new-password">
-      <small>To set or change your PIN, unlock with your password.</small>
       <div id="lk-msg" role="alert" style="color:#b91c1c;margin-top:8px"></div>
       <button type="submit">Unlock (Enter)</button><button type="button" id="lk-out">Sign out / change user</button></form></div>`;
     document.body.appendChild(box); clock();
     box.querySelector('#lk-out').onclick = signOut;
     box.querySelector('form').onsubmit = async e=>{
       e.preventDefault();
-      const key = box.querySelector('#lk-key').value, pin = box.querySelector('#lk-new').value, msg = box.querySelector('#lk-msg');
+      const key = box.querySelector('#lk-key').value, msg = box.querySelector('#lk-msg');
       if(!key) return;
       const name = currentUser.username.toLowerCase(), list = currentUser.superAdmin ? platform.superAdmins : state.users;
       const u = (list||[]).find(x=>x.username.toLowerCase()===name);
@@ -7764,11 +7762,6 @@ function psPick(item){
       if(!isPw && !isPin){
         if(++wrong>=5) return signOut();
         msg.textContent = 'Wrong PIN or password. Tries left: '+(5-wrong); box.querySelector('#lk-key').value = ''; return;
-      }
-      if(pin){
-        if(!isPw){ msg.textContent = 'Use your password to change the PIN.'; return; }
-        if(!/^\d{4,8}$/.test(pin)){ msg.textContent = 'The PIN must be 4 to 8 digits.'; return; }
-        put('bzm-pin:'+who(), await hashPw(scope(), name, 'pin:'+pin));
       }
       unlock();
     };
@@ -7779,12 +7772,80 @@ function psPick(item){
     box.querySelector('#lk-time').textContent = d.toLocaleTimeString('en-IN',{ hour:'numeric', minute:'2-digit' }).replace(/\s?[ap]m$/i,'');
     box.querySelector('#lk-date').textContent = d.toLocaleDateString('en-IN',{ weekday:'long', day:'2-digit', month:'short', year:'numeric' });
   }
+  /* My Profile: lock PIN and signed-in devices (one record per user) */
+  let dev = get('bzm-dev'), synced = 0, syncing = false;
+  if(!dev){ dev = 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); put('bzm-dev', dev); }
+  const ref = ()=> doc(db, 'companies', 'sessions_'+who());
+  const save = data=> setDoc(ref(), data, { merge:true });
+  const read = async ()=>{ const x = await getDoc(ref()); return x.exists() ? x.data() : {}; };
+  const devName = ()=>{ const a = navigator.userAgent, f = l=>(l.find(x=>x[0].test(a))||[0,'Unknown'])[1];
+    return f([[/Edg\//,'Edge'],[/OPR\//,'Opera'],[/Chrome|CriOS/,'Chrome'],[/Firefox|FxiOS/,'Firefox'],[/Safari/,'Safari']])+' on '+f([[/iPhone/,'iPhone'],[/iPad/,'iPad'],[/Android/,'Android'],[/Windows/,'Windows'],[/Mac OS/,'Mac'],[/Linux/,'Linux']]); };
+  async function sync(){
+    if(syncing) return; syncing = true; synced = Date.now();
+    try{
+      const me = who(), d = await read(), mine = (d.devices||{})[dev] || {};
+      if(!signedIn() || who()!==me) return;
+      let since = Number(get('bzm-since:'+me))||0;
+      let fresh = false; try{ fresh = !!sessionStorage.getItem('bzm-fresh'); sessionStorage.removeItem('bzm-fresh'); }catch(e){}
+      if(fresh || !since){ since = Date.now(); put('bzm-since:'+me, String(since)); }
+      if((mine.kill||0) > since){ signOut(); alert('This device was signed out from My Profile.'); return; }
+      if(d.pin) put('bzm-pin:'+me, d.pin);
+      await save({ devices:{ [dev]:{ name:devName(), login:since, seen:Date.now(), active:true } } });
+    }catch(e){ console.error('Device sync failed', e); }
+    finally{ syncing = false; }
+  }
+  document.getElementById('signout-btn').addEventListener('click', ()=>{
+    if(!currentUser) return;
+    save({ devices:{ [dev]:{ active:false, seen:Date.now() } } }).catch(()=>{}); put('bzm-since:'+who(), null);
+  }, true);
+  const fresh = e=>{ if(e.target.closest && e.target.closest('#login-screen') && (e.type==='click' ? e.target.closest('#login-submit') : e.key==='Enter')){ try{ sessionStorage.setItem('bzm-fresh','1'); }catch(x){} } };
+  document.addEventListener('click', fresh, true); document.addEventListener('keydown', fresh, true);
+  const when = t=> t ? new Date(t).toLocaleString('en-IN',{ day:'2-digit', month:'short', hour:'numeric', minute:'2-digit' }) : '-';
+  async function profile(){
+    if(!signedIn()) return;
+    let d = {}, err = '';
+    try{ await sync(); d = await read(); }catch(e){ err = 'Could not load devices: '+(e.message||e); }
+    if(!signedIn()) return;
+    const list = Object.entries(d.devices||{}).sort((a,b)=>(b[1].seen||0)-(a[1].seen||0));
+    openModal(`<div class="modal-bg" data-close="modal"><div class="modal wide" data-stop>
+      <div class="modal-head"><h2>My Profile — ${esc(currentUser.username)}</h2><button class="modal-close" data-close="modal">&times;</button></div>
+      <div style="padding:16px 24px;max-height:70vh;overflow:auto">
+      <h3>Lock screen PIN</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="password" id="pf-pw" placeholder="Login password" autocomplete="new-password"><input type="password" id="pf-pin" placeholder="New PIN (4-8 digits)" inputmode="numeric" maxlength="8" autocomplete="new-password"><button type="button" class="btn primary" id="pf-save">Save PIN</button></div>
+      <div id="pf-msg" role="alert" style="margin:6px 0">${esc(err)}</div>
+      <h3>My devices (${list.filter(x=>x[1].active).length} signed in)</h3>
+      <table><thead><tr><th>Device</th><th>Signed in</th><th>Last active</th><th></th></tr></thead><tbody>
+      ${list.map(([id,x])=>`<tr><td>${esc(x.name||'')}${id===dev?' <b>(this device)</b>':''}</td><td>${when(x.login)}</td><td>${when(x.seen)}</td><td>${x.active ? `<button type="button" class="btn sm danger" data-out="${esc(id)}">Sign out</button>` : 'Signed out'}</td></tr>`).join('')}
+      </tbody></table></div></div></div>`);
+    const root = document.getElementById('modal-root'), msg = root.querySelector('#pf-msg');
+    root.querySelector('#pf-save').onclick = async ()=>{
+      const pw = root.querySelector('#pf-pw').value, pin = root.querySelector('#pf-pin').value;
+      const u = ((currentUser.superAdmin ? platform.superAdmins : state.users)||[]).find(x=>x.username.toLowerCase()===currentUser.username.toLowerCase());
+      if(!u || !(u.passHash ? u.passHash===await hashPw(scope(), u.username, pw) : u.password===pw)){ msg.textContent = 'Wrong login password.'; return; }
+      if(!/^\d{4,8}$/.test(pin)){ msg.textContent = 'The PIN must be 4 to 8 digits.'; return; }
+      const h = await hashPw(scope(), currentUser.username.toLowerCase(), 'pin:'+pin);
+      try{ await save({ pin:h }); put('bzm-pin:'+who(), h); msg.textContent = 'PIN saved.'; }catch(e){ msg.textContent = 'Could not save: '+(e.message||e); }
+    };
+    root.querySelectorAll('[data-out]').forEach(b=>b.onclick = async ()=>{
+      const id = b.dataset.out;
+      try{ await save({ devices:{ [id]:{ kill:Date.now(), active:false } } }); }catch(e){ msg.textContent = 'Could not sign out: '+(e.message||e); return; }
+      if(id===dev){ closeModal(); signOut(); } else profile();
+    });
+  }
+  document.getElementById('lock-btn').insertAdjacentHTML('beforebegin','<button type="button" id="prof-btn" style="margin-right:6px">My Profile</button>');
+  document.getElementById('prof-btn').onclick = profile;
+  document.body.insertAdjacentHTML('beforeend','<button type="button" id="bzm-profbtn" title="My Profile">👤</button>');
+  document.getElementById('bzm-profbtn').onclick = profile;
+  document.head.insertAdjacentHTML('beforeend','<style>#bzm-profbtn{display:none}@media(max-width:760px){#bzm-profbtn.on{display:block;position:fixed;right:10px;bottom:140px;z-index:50;width:42px;height:42px;border-radius:50%;border:0;background:#0b1b3a;color:#fff}}@media(min-width:761px){.eb-header .topline{display:flex;align-items:center;gap:12px}.eb-header #hdr-co,.eb-header #find{position:static!important;transform:none!important}.eb-header #hdr-co{white-space:nowrap;flex:none}.eb-header #find{flex:1 1 180px;min-width:0;max-width:440px;margin:0 auto}.eb-header .top-actions{flex:none;margin-left:0}}</style>');
+
   function tick(){
     clock();
     const on = !!signedIn();
     document.getElementById('bzm-lockbtn').classList.toggle('on', on);
     if(!on){ if(box){ box.remove(); box = null; inert(false); } seen = ''; return; }
-    if(seen !== who()){ seen = who(); if(get(KEY)===seen) return lock(); put(KEY,null); touch(); }
+    if(signedIn() && Date.now()-synced > 60000) sync();
+    document.getElementById('bzm-profbtn').classList.toggle('on', on);
+    if(seen !== who()){ synced = 0; seen = who(); if(get(KEY)===seen) return lock(); put(KEY,null); touch(); }
     if(box) return;
     if(get(KEY)===seen || Date.now()-last() >= IDLE) return lock();
     const f = document.getElementById('resto-frame');   // activity inside the restaurant screen counts too
