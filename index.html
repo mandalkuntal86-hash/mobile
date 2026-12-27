@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="2026.12.27-10">
+<meta name="app-version" content="2026.12.27-11">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0f316a">
@@ -1705,7 +1705,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-10</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-11</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -5083,6 +5083,30 @@ function viewPurchase(){
     </div>
   `;
 }
+/* Purchase IMEI/SL boxes, one per unit like the sale bill. The hidden textarea keeps the saved value. */
+function puSnLine(i, text, qty, tracked, extra){
+  const vals = String(text||'').split('\n'), n = Math.max(1, Math.floor(qty)||0, parseImeiLines(text).length, vals.length);
+  while(vals.length<n) vals.push('');
+  return `<div class="sn-line">
+    <div class="sn-title">${tracked?'IMEI/SL No. <b>*</b>':'IMEI/SL No. (optional)'} :</div>
+    <div class="sn-list">${vals.map((v,u)=>`<label class="sn-cell">${n>1?`<span>${u+1}.</span>`:''}<input type="text" class="pu-sn" value="${esc(v)}" aria-label="IMEI/SL No. unit ${u+1}" autocomplete="off"></label>`).join('')}<small class="pu-sn-count">${parseImeiLines(text).length} of ${qty}</small></div>
+    <textarea class="pu-imei ${extra||''}" data-i="${i}" hidden>${esc(vals.join('\n'))}</textarea>
+  </div>`;
+}
+function puSnSync(line){
+  const ta = line.querySelector('textarea'), v = [...line.querySelectorAll('.pu-sn')].map(x=>x.value.trim()).join('\n');
+  ta.value = v; ta.dispatchEvent(new Event('input', { bubbles:true }));
+  const c = line.querySelector('.pu-sn-count'); c.textContent = c.textContent.replace(/^\d+/, parseImeiLines(v).length);
+}
+document.addEventListener('input', e=>{ if(e.target.classList && e.target.classList.contains('pu-sn')) puSnSync(e.target.closest('.sn-line')); });
+document.addEventListener('paste', e=>{   // several numbers pasted at once fill the boxes in order
+  if(!e.target.classList || !e.target.classList.contains('pu-sn')) return;
+  const parts = parseImeiLines(e.clipboardData.getData('text')); if(parts.length<2) return;
+  e.preventDefault();
+  const line = e.target.closest('.sn-line'), all = [...line.querySelectorAll('.pu-sn')], start = all.indexOf(e.target);
+  if(parts.length > all.length-start){ alert('More numbers were pasted than there are boxes. Increase the quantity first.'); return; }
+  parts.forEach((x,k)=>{ all[start+k].value = x; }); puSnSync(line);
+});
 function purchaseItemRow(it,i){
   const qty = Number(it.qty)||0;
   const imeiCount = parseImeiLines(it.imeiText).length;
@@ -5107,16 +5131,7 @@ function purchaseItemRow(it,i){
   <datalist id="pu-product-list-${i}">${state.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
   ${matchHint}${productHistoryBtn(it.productId)}
   ${showHsnField ? `<div class="field" style="margin:2px 0 8px 0;"><label>HSN/SAC Code for new product (optional)</label><input type="text" class="pu-hsn" data-i="${i}" value="${esc(it.hsn||'')}" placeholder="e.g. 85171200"></div>` : ''}
-  ${needsImei ? `
-  <div class="imei-box" style="${countOk?'border-color:#bcd8c4;background:var(--good-bg);':''}">
-    <label>IMEI/SL No. for this line <span style="color:var(--bad);">*</span> — one per line, exactly ${qty} required</label>
-    <textarea class="pu-imei" data-i="${i}" rows="3" placeholder="e.g.\n356789012345671\n356789012345672">${esc(it.imeiText)}</textarea>
-    <div class="imei-hint" style="${qty>0 && !countOk?'color:var(--bad);font-weight:600;':''}">${qty>0 ? `${imeiCount} of ${qty} entered${countOk?' — matched':''}` : 'Set a quantity first'} · This product is set to track IMEI/SL No.s.</div>
-  </div>` : (it.productId ? `<div class="imei-box">
-    <label>IMEI/SL No. (optional) — one per line, up to ${qty}</label>
-    <textarea class="pu-imei" data-i="${i}" rows="2" placeholder="Optional — leave empty if not needed">${esc(it.imeiText)}</textarea>
-    <div class="imei-hint" style="${imeiCount>qty?'color:var(--bad);font-weight:600;':''}">${imeiCount} of ${qty} entered · Not required for this product.</div>
-  </div>` : '')}`;
+  ${needsImei || it.productId ? puSnLine(i, it.imeiText, qty, needsImei) : ''}`;
 }
 
 /* =========================================================
@@ -6215,16 +6230,7 @@ function editPurchaseItemRow(it,i){
   <datalist id="ep-product-list-${i}">${state.products.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
   ${matchHint}
   ${showHsnField ? `<div class="field" style="margin:2px 0 8px 0;"><label>HSN/SAC Code for new product (optional)</label><input type="text" class="ep-hsn" data-i="${i}" value="${esc(it.hsn||'')}" placeholder="e.g. 85171200"></div>` : ''}
-  ${needsImei ? `
-  <div class="imei-box" style="${countOk?'border-color:#bcd8c4;background:var(--good-bg);':''}">
-    <label>IMEI/SL No. for this line <span style="color:var(--bad);">*</span> — one per line, exactly ${qty} required</label>
-    <textarea class="pu-imei ep-imei" data-i="${i}" rows="3" placeholder="e.g.\n356789012345671\n356789012345672">${esc(it.imeiText)}</textarea>
-    <div class="imei-hint" style="${qty>0 && !countOk?'color:var(--bad);font-weight:600;':''}">${qty>0 ? `${imeiCount} of ${qty} entered${countOk?' — matched':''}` : 'Set a quantity first'} · This product is set to track IMEI/SL No.s.</div>
-  </div>` : (it.productId ? `<div class="imei-box">
-    <label>IMEI/SL No. (optional) — one per line, up to ${qty}</label>
-    <textarea class="pu-imei ep-imei" data-i="${i}" rows="2" placeholder="Optional — leave empty if not needed">${esc(it.imeiText)}</textarea>
-    <div class="imei-hint" style="${imeiCount>qty?'color:var(--bad);font-weight:600;':''}">${imeiCount} of ${qty} entered · Not required for this product.</div>
-  </div>` : '')}`;
+  ${needsImei || it.productId ? puSnLine(i, it.imeiText, qty, needsImei, 'ep-imei') : ''}`;
 }
 function editPurchaseModalHtml(p){
   const subtotal = editPurchaseItems.reduce((a,it)=> a + (Number(it.qty)||0)*(Number(it.price)||0), 0);
@@ -11039,8 +11045,8 @@ html body .sn-title b{ color:var(--bad); }
 html body .sn-list{ display:flex; flex-wrap:wrap; gap:4px 12px; flex:1; min-width:0; }
 html body .sn-cell{ display:flex; align-items:center; gap:4px; margin:0; width:230px; max-width:100%; }
 html body .sn-cell span{ font-size:11px; min-width:20px; text-align:right; color:var(--ink-soft); }
-html body .sn-cell input.sa-manual{ flex:1; min-width:0; width:100% !important; height:26px !important; min-height:0 !important; margin:0 !important; padding:2px 6px !important; font-size:13px !important; border-width:0 0 1px 0 !important; border-radius:0 !important; box-shadow:none !important; }
-@media (max-width:760px){ html body .sn-line{ margin-left:0; } html body .sn-cell input.sa-manual{ height:36px !important; font-size:16px !important; } }
+html body .sn-cell input.sa-manual, html body .sn-cell input.pu-sn{ flex:1; min-width:0; width:100% !important; height:26px !important; min-height:0 !important; margin:0 !important; padding:2px 6px !important; font-size:13px !important; border-width:0 0 1px 0 !important; border-radius:0 !important; box-shadow:none !important; }
+@media (max-width:760px){ html body .sn-line{ margin-left:0; } html body .sn-cell input.sa-manual, html body .sn-cell input.pu-sn{ height:36px !important; font-size:16px !important; } }
 </style>
 <style>
 .dbhead,.dbbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.dbhead{justify-content:space-between;background:#03699f;color:#fff;padding:8px 12px;border-bottom:3px solid #f47c20}
