@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="2026.12.25-5">
+<meta name="app-version" content="2026.12.27-1">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0f316a">
@@ -1705,7 +1705,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.25-5</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-1</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -4284,6 +4284,10 @@ function render(){
   if(!isPlatformMode()) attachHandlers();
   mountResto();
   attachDayBook();
+  if(!isAdmin() && ((activeTab==='receipt'||activeTab==='payment'||activeTab==='contra') && alteringId())){
+    main.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true);
+    main.querySelectorAll('button:not([data-action="vp-log"])').forEach(x=>x.remove());
+  }
   bzmAfter();
   if(!focusInfo) focusNewSale();
   if(focusInfo){
@@ -5947,7 +5951,6 @@ let editSaleItems = [];
 let ledgerReturn = false;   // true when a bill was opened for editing from a customer statement
 
 function openEditSale(saleId){
-  if(!isAdmin()) return;
   const s = state.sales.find(x=>x.id===saleId);
   if(!s) return;
   editSaleId = saleId;
@@ -6159,7 +6162,6 @@ function syncEditPurchaseRowFromDom(i){
   if(hsnInput) editPurchaseItems[i].hsn = hsnInput.value;
 }
 function openEditPurchase(purchaseId){
-  if(!isAdmin()) return;
   const p = state.purchases.find(x=>x.id===purchaseId);
   if(!p) return;
   editPurchaseId = purchaseId;
@@ -7696,8 +7698,28 @@ function psPick(item){
   }, true);
 })();
 
+/* Saved sale / purchase opens as a full voucher page; view only for users who can't edit */
+document.head.insertAdjacentHTML('beforeend','<style>.modal-bg.vpage{padding:0;align-items:stretch}.modal-bg.vpage>.modal{width:100%;max-width:none!important;height:100%;max-height:100vh;margin:0;border-radius:0;overflow:auto}.vpage .modal-head{background:#0369a1}.vpage .modal-head h2{color:#fff}</style>');
+function voucherPage(root){
+  const sale = root.querySelector('[data-action="save-edit-sale"]'), btn = sale || root.querySelector('[data-action="save-edit-purchase"]');
+  const led = root.querySelector('[data-action="save-ledger-entry"]');
+  if(!btn){ if(led && led.dataset.id && !isAdmin()){ root.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true); led.remove(); } return; }
+  const bg = root.querySelector('.modal-bg'), box = bg.querySelector('.modal'), h = box.querySelector('h2');
+  const id = sale ? editSaleId : editPurchaseId, rec = (sale ? state.sales : state.purchases).find(x=>x.id===id) || {};
+  bg.classList.add('vpage');
+  h.textContent = `${sale?'Sales':'Purchase'} Voucher ${isAdmin()?'Alteration':'(view only)'} — ${rec.invoiceNo||''}`;
+  const log = (state.vlog||[]).filter(l=>l.vid===id);
+  const rows = log.map(l=>`<tr><td>${auditTime(l.at)}</td><td><b>${l.act}</b></td><td>${esc(l.by)}</td><td>${esc(l.changes)}</td></tr>`);
+  if(!log.some(l=>l.act==='Entered')) rows.unshift(`<tr><td>Time not recorded</td><td><b>Entered</b></td><td>${esc(rec.createdBy||'Not recorded')}</td><td></td></tr>`);
+  box.insertAdjacentHTML('beforeend', `<div style="padding:12px 24px"><h3>Voucher Activity</h3><table><tbody>${rows.join('')}</tbody></table></div>`);
+  if(!isAdmin()){
+    box.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true);
+    box.querySelectorAll('button:not([data-close])').forEach(x=>x.remove());
+  }
+}
 function attachModalHandlers(){
   const root = document.getElementById('modal-root');
+  voucherPage(root);
   wireLedgerForm(root);
   root.querySelectorAll('[data-close="modal"]').forEach(el=>el.addEventListener('click', closeModal));
   root.querySelectorAll('[data-stop]').forEach(el=>el.addEventListener('click', e=>e.stopPropagation()));
@@ -9102,7 +9124,7 @@ function dbActions(e,i){
   const b = (a,l,c)=>`<button class="btn sm ${c||'ghost'}" data-dba="${a}" data-i="${i}">${l}</button> `;
   const adm = isAdmin();
   switch(e.src){
-    case 'sale':      return b('print','Print') + (adm ? b('edit','Edit') + b('del','Delete','danger') : '');
+    case 'sale':      return b('print','Print') + b('edit', adm?'Edit':'Open') + (adm ? b('del','Delete','danger') : '');
     case 'msale':     return b('print','Print') + (adm ? b('edit','Edit') + b('del','Delete','danger') : '');
     case 'purchase':  return b('view','View') + (adm ? b('edit','Edit') + b('del','Delete','danger') : '');
     case 'payment':
@@ -9135,7 +9157,7 @@ function dbLedgerEx(e){
 }
 function dbAct(a,e){
   const adm = isAdmin();
-  if((a==='edit'||a==='del') && !adm){ alert('Only an admin can '+(a==='edit'?'edit':'delete')+' this entry.'); return; }
+  if((a==='del' || (a==='edit' && !['sale','purchase','payment','contra','ledger'].includes(e.src))) && !adm){ alert('Only an admin can '+(a==='edit'?'edit':'delete')+' this entry.'); return; }
   switch(e.src){
     case 'contra':
       if(a==='print') dbVoucherPrint(e);
@@ -10259,6 +10281,7 @@ document.addEventListener('click', function(e){
   const b = e.target.closest && e.target.closest('[data-action="save-voucher-pay"]'); if(!b) return;
   const kind = b.dataset.kind, isR = kind==='receipt', d = vpDraft[kind], type = isR?'customer':'supplier';
   const party = vpResolveParty(kind);
+  if(d.editId && !isAdmin()) return;
   if(!party){ alert('Select an existing '+(isR?'customer':'supplier')+' first (press Alt+C in the party field to create one).'); return; }
   const amount = Number(d.amount)||0;
   if(amount<=0){ alert('Enter the amount.'); return; }
