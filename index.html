@@ -3205,7 +3205,7 @@ async function checkUser(list, scope, username, pw){
   if(u.password !== undefined && u.password === pw){ u.passHash = await hashPw(scope, u.username, pw); delete u.password; pwUpgraded = true; return u; }
   return null;
 }
-function resetState(){ state = JSON.parse(JSON.stringify(DEFAULT_STATE)); dataDocRef = null; backupList = null; backupErr = ''; backupBusy = ''; }
+function resetState(){ auditBase = null; state = JSON.parse(JSON.stringify(DEFAULT_STATE)); dataDocRef = null; backupList = null; backupErr = ''; backupBusy = ''; }
 
 function renderConnBadge(){
   const el = document.getElementById('sb-status');
@@ -3346,6 +3346,7 @@ async function loadCompany(id){
     if(!snap.exists()) return false;
     state = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), snap.data());
     dataDocRef = ref; fbStatus = 'ok'; fbError = ''; backupList = null; backupErr = '';
+    auditBase = auditMap();
   }catch(e){
     console.error('Company load failed', e);
     fbStatus = 'error'; fbError = e.message || ''; renderConnBadge();
@@ -3480,9 +3481,60 @@ function tracksImei(productOrId){
   const p = (typeof productOrId==='string') ? productById(productOrId) : productOrId;
   return !p || p.trackImei!==false; // unknown / not-yet-created products default to tracked
 }
+/* Voucher activity log: who created, altered or deleted each voucher, and when */
+let auditBase = null;
+function auditMap(){
+  const m = {}, med = state.med || {};
+  const add = (list,type)=>(list||[]).forEach(x=>{
+    m[x.id] = { type: typeof type==='function' ? type(x) : type, f:{
+      Date: String(x.date||'').slice(0,10), 'Voucher No': x.invoiceNo||x.no||x.ref||'', Party: x.customer||x.supplier||x.partyName||x.to||'',
+      Total: Number(x.total!==undefined ? x.total : x.amount)||0, Paid: Number(x.paid)||0, Mode: x.paymentMode||x.mode||'', Discount: Number(x.discount)||0,
+      Items: (x.items||[]).map(i=>`${i.name||(productById(i.productId)||{}).name||''} x${i.qty} @${i.price??i.rate??''} ${[...(i.imeiUnitIds||[]),...(i.manualImeis||[])].join(' ')}`.trim()).join('; '),
+      Note: x.note||'' } };
+  });
+  add(state.sales,'Sale'); add(state.purchases,'Purchase'); add(med.sales,'Sale'); add(med.purchases,'Purchase');
+  add(state.payments, x=>x.partyType==='customer'?'Receipt':'Payment'); add(state.ledgerEntries,'Journal'); add(state.contras,'Contra');
+  return m;
+}
+function auditScan(){
+  if(!auditBase) return;
+  const now = auditMap(), log = state.vlog = state.vlog || [];
+  const push = (vid,v,act,changes)=>log.push({ vid, act, at:new Date().toISOString(), by: currentUser ? currentUser.username : '', type:v.type, no:v.f['Voucher No'], party:v.f.Party, amt:v.f.Total, changes:changes||'' });
+  Object.entries(now).forEach(([id,v])=>{
+    const old = auditBase[id];
+    if(!old) return push(id,v,'Entered');
+    const diff = Object.keys(v.f).filter(k=>v.f[k]!==old.f[k]).map(k=>`${k}: ${old.f[k]===''?'-':old.f[k]} → ${v.f[k]===''?'-':v.f[k]}`);
+    if(diff.length) push(id,v,'Altered',diff.join(' | ').slice(0,300));
+  });
+  Object.entries(auditBase).forEach(([id,v])=>{ if(!now[id]) push(id,v,'Deleted'); });
+  if(log.length>1000) log.splice(0, log.length-1000);   // keeps the company record small
+  auditBase = now;
+}
+const auditTime = at => new Date(at).toLocaleString('en-IN',{ day:'2-digit', month:'short', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+function auditModal(vid){
+  const list = (state.vlog||[]).filter(l=>!vid || l.vid===vid);
+  if(!vid) list.reverse();
+  // older voucher: show the entry from the record itself
+  if(vid && !list.some(l=>l.act==='Entered')){
+    const x = [...(state.payments||[]), ...(state.contras||[])].find(v=>v.id===vid);
+    if(x) list.unshift({ at:'', act:'Entered', by:x.createdBy||'Not recorded', type: x.partyType ? (x.partyType==='customer'?'Receipt':'Payment') : 'Contra', no:x.ref||x.no||'', party:x.partyName||x.to||'', amt:x.amount, changes:'' });
+  }
+  openModal(`<div class="modal-bg" data-close="modal"><div class="modal wide" data-stop>
+    <div class="modal-head"><h2>${vid?'Voucher Activity':'All Voucher Activity'}</h2><button class="modal-close" data-close="modal">&times;</button></div>
+    <div style="max-height:65vh;overflow:auto"><table><thead><tr><th>Date &amp; time</th><th>Action</th><th>User</th><th>Voucher</th><th>Changes</th></tr></thead><tbody>
+    ${list.map(l=>`<tr><td>${l.at ? auditTime(l.at) : 'Time not recorded'}</td><td><b>${l.act}</b></td><td>${esc(l.by)}</td><td>${l.type} ${esc(l.no)} · ${esc(l.party)} · ${money(l.amt)}</td><td>${esc(l.changes)}</td></tr>`).join('') || '<tr><td colspan="5">No activity is recorded yet.</td></tr>'}
+    </tbody></table></div></div></div>`);
+}
+function auditCell(e){
+  const l = (state.vlog||[]).filter(x=>x.vid===e.id), first = l.find(x=>x.act==='Entered'), n = l.filter(x=>x.act==='Altered').length;
+  const by = (first && first.by) || e.by || '';
+  return `<button type="button" data-log="${esc(e.id)}" title="Voucher activity" style="border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:0">${esc(by||'-')}${first?`<br><small>${auditTime(first.at)}</small>`:''}${n?` <small><b>· Altered ${n}</b></small>`:''}</button>`;
+}
+
 function saveState(){
   billCache = {};
   if(!dataDocRef) return;
+  auditScan();
   clearTimeout(saveTimer);
   const ref = dataDocRef, snapshot = JSON.parse(JSON.stringify(state)); // snapshot now, so a company switch can never write the wrong data
   saveTimer = setTimeout(async ()=>{
@@ -4032,6 +4084,8 @@ function gwRun(t){
     if(k==='Escape'){
       if(modalOpen()){ const r = modalReturn; closeModal(); if(r) r(); e.preventDefault(); return; }
       if(inField) e.target.blur();
+      const altering = ((activeTab==='receipt' || activeTab==='payment') && vpDraft[activeTab].editId) || (activeTab==='contra' && ctDraft && ctDraft.id);
+      if(altering){ e.preventDefault(); if(activeTab==='contra') ctDraft = null; activeTab='daybook'; render(); return; }
       if(activeTab!=='dashboard'){ activeTab='dashboard'; render(); } return;
     }
     // F-keys
@@ -4189,6 +4243,7 @@ function render(){
   document.body.classList.toggle('db-full', activeTab==='daybook');
   document.body.classList.toggle('resto-on', activeTab==='restpos');   // Billing page: full width, no side menu (use F-keys / top bar)
   if(activeTab!=='sales') saleShowBills = false;
+  window.vpReset?.(activeTab);
   if(ps.open && !(activeTab==='sales' || activeTab==='purchase' || activeTab==='receipt' || activeTab==='payment')) psHide();
   if(isPlatformMode() && activeTab!=='platform' && activeTab!=='superadmins') activeTab = 'platform';
   if(currentUser && !currentUser.superAdmin && currentUser.companyId){
@@ -4230,6 +4285,7 @@ function render(){
   mountResto();
   attachDayBook();
   bzmAfter();
+  if(!focusInfo) focusNewSale();
   if(focusInfo){
     const el = document.getElementById(focusInfo.id);
     if(el && typeof el.focus==='function'){
@@ -4239,6 +4295,18 @@ function render(){
       }
     }
   }
+}
+
+/* Put the cursor in Party A/c name on a blank sales voucher */
+function focusNewSale(){
+  setTimeout(()=>{
+    if(activeTab!=='sales' || saleShowBills || bzmOn()) return;
+    if(document.getElementById('modal-root').innerHTML.trim()) return;
+    if(saleCustomerDraft.name || saleItems.some(it=>it.query)) return;
+    const a = document.activeElement;
+    if(a && a.matches('#main input, #main select')) return;
+    document.getElementById('sa-customer')?.focus();
+  }, 0);
 }
 
 /* =========================================================
@@ -7360,7 +7428,7 @@ function openModal(html){
   document.getElementById('modal-root').innerHTML = html;
   attachModalHandlers();
 }
-function closeModal(){ modalReturn = null; psNewCtx = null; if(typeof medPageStyle==='function') medPageStyle(null); document.getElementById('modal-root').innerHTML = ''; }
+function closeModal(){ if(activeTab==='sales') focusNewSale(); modalReturn = null; psNewCtx = null; if(typeof medPageStyle==='function') medPageStyle(null); document.getElementById('modal-root').innerHTML = ''; }
 
 (function initModalReturn(){
   const root = document.getElementById('modal-root');
@@ -7962,7 +8030,12 @@ function attachModalHandlers(){
       }
       state.customers.push({ id: uid('cust'), createdAt: todayISO(), ...data });
     }
+    const isNew = !id;
+    if(isNew && activeTab==='sales'){ saleCustomerDraft.name = data.name; saleCustomerDraft.phone = data.phone; saleCustomerDraft.address = data.address; }
+    if(isNew && activeTab==='receipt'){ vpDraft.receipt.party = data.name; vpDraft.receipt.partyKey = customerKey(data); }
     saveState(); closeModal(); render();
+    if(isNew && activeTab==='sales') psFocusFirstItem('.sa-product');
+    if(isNew && activeTab==='receipt') document.getElementById('vp-amount')?.focus();
   });
 
   const printStatementBtn = root.querySelector('[data-action="print-statement"]');
@@ -8251,7 +8324,7 @@ async function bkRestoreFromObject(obj){
   const users = state.users;
   state = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(JSON.stringify(data)), { users });
   migrateProductImeiFields(); migrateProductCategoryFields(); migrateProductTrackImeiFields();
-  saveState();
+  auditBase = null; saveState(); auditBase = auditMap();
   backupList = null;
   render();
   return true;
@@ -8984,10 +9057,10 @@ function dbRange(){
 }
 function dbCollect(){
   const out = [], add = (date,type,no,party,mode,dr,cr,note,src,id,x)=>{ if(date) out.push({ date:String(date).slice(0,10), type, no:no||'', party:party||'', mode:mode||'', dr:dr||0, cr:cr||0, note:note||'', src:src||'', id:id||'', ptype:(x&&x.partyType)||'', pkey:(x&&x.partyKey)||'' }); };
-  (state.sales||[]).forEach(x=> add(x.date,'Sales',x.invoiceNo,x.customer||'Cash Sale',x.paymentMode,Number(x.total)||0,0,'Paid '+money(x.paid),'sale',x.id));
+  (state.sales||[]).forEach(x=> add(x.date,'Sales',x.invoiceNo,x.customer||'Cash Sale',(Number(x.total)>0 && !(Number(x.paid)>0)) ? 'Credit' : x.paymentMode,Number(x.total)||0,0,'Paid '+money(x.paid),'sale',x.id));
   (state.purchases||[]).forEach(x=> add(x.date,'Purchase',x.invoiceNo,x.supplier,'',0,Number(x.total)||0,'Paid '+money(x.paid),'purchase',x.id));
   const med = state.med || {};
-  (med.sales||[]).forEach(x=> add(x.date,'Sales',x.invoiceNo,x.customer||'Cash Sale',x.mode,Number(x.total)||0,0,'Medicine bill · Paid '+money(x.paid),'msale',x.id));
+  (med.sales||[]).forEach(x=> add(x.date,'Sales',x.invoiceNo,x.customer||'Cash Sale',(Number(x.total)>0 && !(Number(x.paid)>0)) ? 'Credit' : x.mode,Number(x.total)||0,0,'Medicine bill · Paid '+money(x.paid),'msale',x.id));
   (med.purchases||[]).forEach(x=> add(x.date,'Purchase',x.no||x.invNo,x.supplier,'',0,Number(x.total)||0,'Medicine purchase'+(x.invNo?' · Inv '+x.invNo:'')+' · Paid '+money(x.paid),'mpurchase',x.id));
   (state.payments||[]).forEach(x=>{
     const cust = x.partyType==='customer', amt = Number(x.amount)||0;
@@ -9017,8 +9090,9 @@ function dbResults(){
   dbShown = rows; dbSel = Math.max(0, Math.min(dbSel, rows.length-1));
   const tot = k=>money(rows.reduce((a,e)=>a+e[k],0));
   return `<div class="dbcards">${card('all','All vouchers')}${DB_TYPES.map(t=>card(t,t==='Ledger Entry'?'Journal / Notes':t)).join('')}</div>
+  <div style="text-align:right"><button type="button" class="btn sm ghost" data-log="">Activity log (includes deleted)</button></div>
   <div class="dbwrap"><table id="db-table"><thead><tr><th>Date</th><th>Particulars</th><th>Vch Type</th><th>Vch No.</th><th class="num">Debit Amount</th><th class="num">Credit Amount</th><th class="num">Due</th><th>Created by</th></tr></thead><tbody>
-  ${rows.map((e,i)=>`<tr data-row="${i}" class="${i===dbSel?'on':''}"><td>${fmtDate(e.date)}</td><td><b>${esc(e.party)}</b>${e.src==='contra'?` <small>${esc(e.note)}</small>`:''}</td><td>${e.type==='Ledger Entry'?'Journal':e.type==='Sales'?'Sale':e.type}${e.mode?` <i>${esc(e.mode)}</i>`:''}</td><td>${esc(e.no)}</td><td class="num">${e.dr?money(e.dr):''}</td><td class="num">${e.cr?money(e.cr):''}</td><td class="num dbdue">${e.due?money(e.due):''}</td><td>${esc(e.by)}</td></tr>`).join('') || `<tr><td colspan="8">No vouchers from ${fmtDate(r.from)} to ${fmtDate(r.to)}.</td></tr>`}
+  ${rows.map((e,i)=>`<tr data-row="${i}" class="${i===dbSel?'on':''}"><td>${fmtDate(e.date)}</td><td><b>${esc(e.party)}</b>${e.src==='contra'?` <small>${esc(e.note)}</small>`:''}</td><td>${e.type==='Ledger Entry'?'Journal':e.type==='Sales'?'Sale':e.type}${e.mode?` <i>${esc(e.mode)}</i>`:''}</td><td>${esc(e.no)}</td><td class="num">${e.dr?money(e.dr):''}</td><td class="num">${e.cr?money(e.cr):''}</td><td class="num dbdue">${e.due?money(e.due):''}</td><td>${auditCell(e)}</td></tr>`).join('') || `<tr><td colspan="8">No vouchers from ${fmtDate(r.from)} to ${fmtDate(r.to)}.</td></tr>`}
   </tbody><tfoot><tr><td colspan="4" class="num">Total :</td><td class="num">${tot('dr')}</td><td class="num">${tot('cr')}</td><td class="num dbdue">${tot('due')}</td><td></td></tr></tfoot></table></div>`;
 }
 
@@ -9084,6 +9158,7 @@ function dbAct(a,e){
     case 'payment':
     case 'ledger':
       if(a==='print') dbVoucherPrint(e);
+      else if(a==='edit' && e.src==='payment'){ vpAlter(e.id); }
       else if(a==='edit'){ const ex = dbLedgerEx(e); if(ex) openModal(ledgerEntryModal(e.ptype||'customer', e.pkey||'', e.party, null, ex, '')); }
       else if(a==='del'){
         if(!confirm('Delete this entry? This cannot be undone.')) return;
@@ -9201,7 +9276,7 @@ function attachDayBook(){
   ['db-from','db-to'].forEach(i=>on(i,'change',()=>{ dbFrom = g('db-from').value; dbTo = g('db-to').value < dbFrom ? dbFrom : g('db-to').value; render(); }));
   on('db-type','change',e=>{ dbType = e.target.value; render(); });
   on('db-q','input',e=>{ dbQ = e.target.value; g('db-out').innerHTML = dbResults(); });
-  on('db-out','click',ev=>{ const c = ev.target.closest('[data-dbt]'), t = ev.target.closest('tr[data-row]'); if(c){ dbType = c.dataset.dbt; render(); } else if(t){ dbSel = Number(t.dataset.row); dbMark(); } });
+  on('db-out','click',ev=>{ const lg = ev.target.closest('[data-log]'); if(lg) return auditModal(lg.dataset.log); const c = ev.target.closest('[data-dbt]'), t = ev.target.closest('tr[data-row]'); if(c){ dbType = c.dataset.dbt; render(); } else if(t){ dbSel = Number(t.dataset.row); dbMark(); } });
   on('db-out','dblclick',ev=>{ if(ev.target.closest('tr[data-row]')) dbCmd('edit'); });
 }
 document.addEventListener('keydown', e=>{
@@ -10083,6 +10158,33 @@ const vpDraft = {
   receipt:{ party:'', partyKey:'', date:'', ref:'', amount:'', mode:'Cash', note:'', alloc:{} },
   payment:{ party:'', partyKey:'', date:'', ref:'', amount:'', mode:'Cash', note:'', alloc:{} }
 };
+/* Open a saved receipt / payment in the voucher screen */
+function vpBlank(mode){ return { party:'', partyKey:'', date:'', ref:'', amount:'', mode:mode||'Cash', note:'', alloc:{} }; }
+function vpAlter(id){
+  const x = state.payments.find(p=>p.id===id); if(!x) return;
+  const kind = x.partyType==='customer' ? 'receipt' : 'payment';
+  vpDraft[kind] = { editId:id, party:x.partyName||'', partyKey:x.partyKey||'', date:x.date, ref:x.ref||'', amount:String(x.amount), mode:x.mode||'Cash', note:x.note||'',
+    alloc:Object.fromEntries((x.allocations||[]).map(a=>[a.billId, a.amount])) };
+  activeTab = kind; render();
+}
+/* bill balances as they stand without the voucher being altered */
+function vpStatus(type, key, editId){
+  const all = state.payments;
+  if(editId) state.payments = all.filter(p=>p.id!==editId);
+  try{ return billStatus(type, key); } finally{ state.payments = all; }
+}
+window.vpReset = tab=>['receipt','payment'].forEach(k=>{ if(tab!==k && vpDraft[k].editId) vpDraft[k] = vpBlank(); });
+/* Alt+H: entry and edit log of the voucher being altered */
+function alteringId(){
+  if(activeTab==='receipt' || activeTab==='payment') return vpDraft[activeTab].editId || '';
+  return (activeTab==='contra' && ctDraft && ctDraft.id) || '';
+}
+document.addEventListener('keydown', e=>{
+  if(!e.altKey || e.ctrlKey || e.metaKey || e.code!=='KeyH' || !alteringId()) return;
+  if(document.getElementById('modal-root').innerHTML.trim()) return;
+  e.preventDefault(); e.stopImmediatePropagation(); psHide(); auditModal(alteringId());
+}, true);
+document.addEventListener('click', e=>{ if(e.target.closest?.('[data-action="vp-log"]')) auditModal(alteringId()); });
 function vpResolveParty(kind){
   const d = vpDraft[kind], isR = kind==='receipt';
   const name = (d.party||'').trim(); if(!name) return null;
@@ -10096,7 +10198,7 @@ function viewVoucherPay(kind){
   const type = isR ? 'customer' : 'supplier';
   let bills = [], advance = 0, bal = 0;
   if(party){
-    const st = billStatus(type, party.key);
+    const st = vpStatus(type, party.key, d.editId);
     bills = st.bills.filter(b=>b.due>0.009); advance = st.advance;
     bal = bills.reduce((a,b)=>a+b.due,0) - advance;
   }
@@ -10104,7 +10206,7 @@ function viewVoucherPay(kind){
   const sumAl = Object.values(d.alloc).reduce((a,v)=>a+(Number(v)||0),0);
   return `
   <div class="vch">
-    <div class="vch-title"><span>${isR?'Receipt':'Payment'} Voucher Creation</span><span>${esc(shop)}</span><span></span></div>
+    <div class="vch-title"><span>${isR?'Receipt':'Payment'} Voucher ${d.editId?'Alteration':'Creation'}</span><span>${esc(shop)}</span><span>${d.editId?'<button type="button" class="vch-link" data-action="vp-log">Voucher Activity (Alt+H)</button>':''}</span></div>
     <div class="vch-body">
       <span class="vch-pill">${isR?'Receipt':'Payment'}</span>
       <div class="vch-top">
@@ -10121,7 +10223,7 @@ function viewVoucherPay(kind){
       <div class="vch-walk" style="max-width:640px;margin-top:8px;">
         <div class="vch-wg" style="grid-template-columns:110px 1fr;">
           <label>Amount ₹</label><input type="number" id="vp-amount" value="${esc(d.amount)}" placeholder="0" style="font-weight:700;">
-          <label>Mode</label><select id="vp-mode">${['Cash','UPI','Card','Bank Transfer','Cheque'].map(m=>`<option ${d.mode===m?'selected':''}>${m}</option>`).join('')}</select>
+          <label>Mode</label><select id="vp-mode">${[...new Set(['Cash','UPI','Card','Bank Transfer','Cheque',d.mode])].map(m=>`<option ${d.mode===m?'selected':''}>${m}</option>`).join('')}</select>
           <label>Narration</label><input type="text" id="vp-note" value="${esc(d.note)}" placeholder="optional">
         </div>
       </div>
@@ -10134,7 +10236,7 @@ function viewVoucherPay(kind){
       <div class="imei-hint" style="margin:6px 0 4px;">Leave the bill boxes empty and the amount is set against the oldest pending bills first. Type amounts to settle particular bills${sumAl>0?` — applied so far: <strong>${money(sumAl)}</strong>`:''}.</div>
       <div class="vch-foot"><div class="vch-tot"><button class="btn sm primary" data-action="save-voucher-pay" data-kind="${kind}" style="float:right;padding:5px 18px;">Save ${isR?'Receipt':'Payment'} (Ctrl+A)</button></div></div>
     </div>
-    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+C</b> new party &nbsp; <b>Alt+L</b> party statement &nbsp; <b>Ctrl+A</b> save &nbsp; <b>Esc</b> back</div>
+    <div class="vch-keys"><b>Enter</b> next &nbsp; <b>Alt+C</b> new party &nbsp; <b>Alt+L</b> party statement &nbsp; <b>Ctrl+A</b> save &nbsp; ${d.editId?'<b>Alt+H</b> voucher activity &nbsp; ':''}<b>Esc</b> back</div>
   </div>`;
 }
 document.addEventListener('input', function(e){
@@ -10160,13 +10262,20 @@ document.addEventListener('click', function(e){
   if(!party){ alert('Select an existing '+(isR?'customer':'supplier')+' first (press Alt+C in the party field to create one).'); return; }
   const amount = Number(d.amount)||0;
   if(amount<=0){ alert('Enter the amount.'); return; }
-  const st = billStatus(type, party.key); const dueMap = {}; st.bills.forEach(x=>{ dueMap[x.id]=x.due; });
+  const st = vpStatus(type, party.key, d.editId); const dueMap = {}; st.bills.forEach(x=>{ dueMap[x.id]=x.due; });
   const allocations = [];
   for(const id in d.alloc){ const a = Number(d.alloc[id])||0; if(a>0) allocations.push({ billId:id, amount:a }); }
   for(const a of allocations){ if(a.amount > (dueMap[a.billId]||0)+0.009){ alert('An amount entered for a bill is more than that bill still owes.'); return; } }
   const sumAl = allocations.reduce((s,a)=>s+a.amount,0);
   if(sumAl > amount+0.009){ alert('Amounts applied to bills ('+money(sumAl)+') are more than the '+(isR?'receipt':'payment')+' amount ('+money(amount)+').'); return; }
-  state.payments.push({ id:uid('pay'), date:d.date||todayISO(), partyKey:party.key, partyName:party.name, partyType:type, amount, mode:d.mode, ref:(d.ref||'').trim(), note:(d.note||'').trim(), allocations, createdBy: currentUser ? currentUser.username : '' });
+  const rec = { date:d.date||todayISO(), partyKey:party.key, partyName:party.name, partyType:type, amount, mode:d.mode, ref:(d.ref||'').trim(), note:(d.note||'').trim(), allocations };
+  if(d.editId){
+    const old = state.payments.find(p=>p.id===d.editId);
+    if(!old){ alert('This voucher no longer exists.'); return; }
+    Object.assign(old, rec); saveState();
+    vpDraft[kind] = vpBlank(); activeTab = 'daybook'; render(); return;
+  }
+  state.payments.push({ id:uid('pay'), ...rec, createdBy: currentUser ? currentUser.username : '' });
   saveState();
   vpDraft[kind] = { party:'', partyKey:'', date:'', ref:'', amount:'', mode:d.mode, note:'', alloc:{} };
   render();
