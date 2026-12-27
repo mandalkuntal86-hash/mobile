@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="2026.12.27-9">
+<meta name="app-version" content="2026.12.27-10">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0f316a">
@@ -1705,7 +1705,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-9</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-10</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -7730,7 +7730,7 @@ function psPick(item){
   const last = ()=> Math.max(mem, Number(get(LAST))||0);
   const touch = ()=>{ mem = Date.now(); put(LAST, String(mem)); };
   const inert = on=>['app','modal-root','psearch','bzm-lockbtn'].forEach(i=>{ const el = document.getElementById(i); if(el) el.inert = on; });
-  document.head.insertAdjacentHTML('beforeend','<style>#bzm-lock{position:fixed;inset:0;z-index:2147483647;display:flex;overflow:auto;padding:20px 16px;background:radial-gradient(circle at 80% 90%,#1e3a8a 0,transparent 55%),linear-gradient(160deg,#0b1b3a,#10367a 60%,#2457d6)}#bzm-lock .lk-wrap{margin:auto;width:100%;max-width:370px;text-align:center;animation:lkin .35s ease-out}@keyframes lkin{from{opacity:0;transform:translateY(12px)}}#lk-time{color:#fff;font-size:64px;font-weight:300;line-height:1.1}#lk-date{color:#dbeafe;margin-bottom:18px}#bzm-lock form{background:#fff;color:#101830;border-radius:18px;border-top:6px solid #2457d6;padding:22px 26px;box-shadow:0 24px 60px rgba(0,0,0,.35)}.lk-logo{width:96px;height:96px;margin:0 auto 6px}.lk-logo i{display:block;width:100%;height:100%;background:var(--bz-mark) center/contain no-repeat}.lk-brand{font-weight:800;color:#10367a;font-size:19px}.lk-user{font-size:22px;font-weight:800;margin-top:10px}.lk-role{color:#64748b;font-size:13px}.lk-pill{display:inline-block;margin:10px 0 4px;padding:5px 14px;border-radius:99px;background:#e8f0fe;border:1px solid #c7d7f9;color:#10367a;font-size:12.5px;font-weight:700}#bzm-lock input,#bzm-lock button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #cbd5e1;font:inherit;font-size:16px;text-align:center}#bzm-lock input:focus{outline:0;background:#eff5ff;border-color:#2457d6}#bzm-lock button{cursor:pointer}#bzm-lock button[type=submit]{background:#2457d6;border-color:#2457d6;color:#fff;font-weight:700}#bzm-lock button[type=submit]:hover{background:#10367a}#lk-out{background:#f8fafc;color:#475569}#bzm-lock small{display:block;color:#64748b;margin-top:6px;font-size:11.5px}#bzm-lockbtn{display:none}@media(max-width:760px){#bzm-lockbtn.on{display:block;position:fixed;right:10px;bottom:90px;z-index:50;width:42px;height:42px;border-radius:50%;border:0;background:#0b1b3a;color:#fff}}</style>');
+  document.head.insertAdjacentHTML('beforeend','<style>#bzm-lock{position:fixed;inset:0;z-index:2147483647;display:flex;overflow:auto;padding:20px 16px;background:radial-gradient(circle at 80% 90%,#1e3a8a 0,transparent 55%),linear-gradient(160deg,#0b1b3a,#10367a 60%,#2457d6)}#bzm-lock .lk-wrap{margin:auto;width:100%;max-width:370px;text-align:center;animation:lkin .35s ease-out}@keyframes lkin{from{opacity:0;transform:translateY(12px)}}#lk-time{color:#fff;font-size:64px;font-weight:300;line-height:1.1}#lk-date{color:#dbeafe;margin-bottom:18px}#bzm-lock form{background:#fff;color:#101830;border-radius:18px;border-top:6px solid #2457d6;padding:22px 26px;box-shadow:0 24px 60px rgba(0,0,0,.35)}.lk-logo{width:96px;height:96px;margin:0 auto 6px}.lk-logo i{display:block;width:100%;height:100%;background:var(--bz-mark) center/contain no-repeat}.lk-brand{font-weight:800;color:#10367a;font-size:19px}.lk-user{font-size:22px;font-weight:800;margin-top:10px}.lk-role{color:#64748b;font-size:13px}.lk-pill{display:inline-block;margin:10px 0 4px;padding:5px 14px;border-radius:99px;background:#e8f0fe;border:1px solid #c7d7f9;color:#10367a;font-size:12.5px;font-weight:700}#bzm-lock input,#bzm-lock button{width:100%;box-sizing:border-box;padding:12px;margin-top:10px;border-radius:9px;border:1px solid #cbd5e1;font:inherit;font-size:16px;text-align:center}#bzm-lock input:focus{outline:0;background:#eff5ff;border-color:#2457d6}#bzm-lock button{cursor:pointer}#bzm-lock button[type=submit]{background:#2457d6;border-color:#2457d6;color:#fff;font-weight:700}#bzm-lock button[type=submit]:hover{background:#10367a}#lk-label{display:block;text-align:left;margin-top:10px;font-size:12px;font-weight:800;letter-spacing:.1em;color:#10367a}#bzm-lock #lk-key{background:#eff5ff;font-size:22px;margin-top:4px}.lk-more{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;border-top:1px solid #e2e8f0;margin-top:14px;padding-top:6px}#bzm-lock .lk-more button{width:auto;font-size:13px;padding:8px 12px;margin-top:6px;background:#f8fafc;color:#475569}#bzm-lock small{display:block;color:#64748b;margin-top:6px;font-size:11.5px}#bzm-lockbtn{display:none}@media(max-width:760px){#bzm-lockbtn.on{display:block;position:fixed;right:10px;bottom:90px;z-index:50;width:42px;height:42px;border-radius:50%;border:0;background:#0b1b3a;color:#fff}}</style>');
   document.body.insertAdjacentHTML('beforeend','<button type="button" id="bzm-lockbtn" title="Lock">🔒</button>');
   document.getElementById('signout-btn').insertAdjacentHTML('beforebegin','<button type="button" id="lock-btn" title="Lock screen (Alt+K)" style="margin-right:6px">Lock</button>');
   function unlock(){ if(box){ box.remove(); box = null; } wrong = 0; put(KEY,null); inert(false); touch(); }
@@ -7746,22 +7746,34 @@ function psPick(item){
       <div class="lk-user">${esc(currentUser.username)}</div>
       <div class="lk-role">${currentUser.role==='admin'?'Admin':'Staff'}${state.company && state.company.name ? ' · '+esc(state.company.name) : ''}</div>
       <div class="lk-pill">${reason} · ${at}</div>
-      <input type="password" id="lk-key" placeholder="PIN or password" autocomplete="off">
+      <label id="lk-label" for="lk-key"></label><input type="password" id="lk-key" autocomplete="off">
       <div id="lk-msg" role="alert" style="color:#b91c1c;margin-top:8px"></div>
-      <button type="submit">Unlock (Enter)</button><button type="button" id="lk-out">Sign out / change user</button></form></div>`;
+      <button type="submit">Unlock (Enter)</button><div class="lk-more"><button type="button" id="lk-mode"></button><button type="button" id="lk-user">Change User (Alt+U)</button><button type="button" id="lk-out">Logout (Alt+O)</button></div></form></div>`;
     document.body.appendChild(box); clock();
     box.querySelector('#lk-out').onclick = signOut;
+    box.querySelector('#lk-user').onclick = ()=>{ signOut(); setTimeout(()=>{ const u = document.getElementById('login-email'); if(u){ u.value = ''; u.focus(); } }, 100); };
+    let usePw = !get('bzm-pin:'+who());   // no PIN yet: ask for the password
+    const mode = ()=>{
+      const key = box.querySelector('#lk-key'), pin = get('bzm-pin:'+who());
+      box.querySelector('#lk-label').textContent = usePw ? 'PASSWORD' : 'LOCK PIN';
+      key.value = ''; key.inputMode = usePw ? 'text' : 'numeric';
+      const b = box.querySelector('#lk-mode'); b.textContent = usePw ? 'Use PIN (Alt+W)' : 'Use Password (Alt+W)'; b.hidden = !pin;
+      box.querySelector('#lk-msg').textContent = pin ? '' : 'No PIN set yet. Create one in My Profile.';
+      key.focus();
+    };
+    box.querySelector('#lk-mode').onclick = ()=>{ usePw = !usePw; mode(); };
+    mode();
     box.querySelector('form').onsubmit = async e=>{
       e.preventDefault();
       const key = box.querySelector('#lk-key').value, msg = box.querySelector('#lk-msg');
       if(!key) return;
       const name = currentUser.username.toLowerCase(), list = currentUser.superAdmin ? platform.superAdmins : state.users;
       const u = (list||[]).find(x=>x.username.toLowerCase()===name);
-      const isPw = !!u && (u.passHash ? u.passHash===await hashPw(scope(), u.username, key) : u.password===key);
-      const saved = get('bzm-pin:'+who()), isPin = !!saved && saved===await hashPw(scope(), name, 'pin:'+key);
+      const isPw = usePw && !!u && (u.passHash ? u.passHash===await hashPw(scope(), u.username, key) : u.password===key);
+      const saved = get('bzm-pin:'+who()), isPin = !usePw && !!saved && saved===await hashPw(scope(), name, 'pin:'+key);
       if(!isPw && !isPin){
         if(++wrong>=5) return signOut();
-        msg.textContent = 'Wrong PIN or password. Tries left: '+(5-wrong); box.querySelector('#lk-key').value = ''; return;
+        msg.textContent = (usePw?'Wrong password':'Wrong PIN')+'. Tries left: '+(5-wrong); box.querySelector('#lk-key').value = ''; return;
       }
       unlock();
     };
@@ -7852,7 +7864,9 @@ function psPick(item){
     try{ const d = f && f.contentDocument; if(d && !d.bzmIdle){ d.bzmIdle = true; ['keydown','pointerdown','pointermove'].forEach(t=>d.addEventListener(t, touch, true)); } }catch(e){}
   }
   ['keydown','pointerdown','pointermove','wheel','touchstart'].forEach(t=>window.addEventListener(t, e=>{
-    if(box){ if(t==='keydown'){ e.stopImmediatePropagation(); if(e.altKey || e.ctrlKey || /^F\d/.test(e.key)) e.preventDefault(); } return; }
+    if(box){ if(t==='keydown'){ e.stopImmediatePropagation();
+      const b = e.altKey && { KeyW:'#lk-mode', KeyU:'#lk-user', KeyO:'#lk-out' }[e.code];
+      if(b){ e.preventDefault(); const el = box.querySelector(b); if(!el.hidden) el.click(); return; } if(e.altKey || e.ctrlKey || /^F\d/.test(e.key)) e.preventDefault(); } return; }
     if(!signedIn()) return;
     if(seen && Date.now()-last() >= IDLE){ e.preventDefault(); e.stopImmediatePropagation(); return lock(); }
     if(t==='keydown' && e.altKey && !e.ctrlKey && !e.metaKey && e.code==='KeyK'){ e.preventDefault(); e.stopImmediatePropagation(); return lock(); }
