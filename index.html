@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="2026.12.27-3">
+<meta name="app-version" content="2026.12.27-5">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0f316a">
@@ -1705,7 +1705,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-3</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-5</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -5149,9 +5149,7 @@ function viewSales(){
   `;
   const paidN = Number(saleCustomerDraft.paid)||0, discN = Number(saleCustomerDraft.discount)||0;
   const billTotal = Math.max(0, subtotal - discN);
-  const _ck = (saleCustomerDraft.phone||saleCustomerDraft.name||'').trim().toLowerCase();
-  const _led = _ck ? customerLedgerList().find(c=>c.key===_ck) : null;
-  const curBal = _led ? (Number(_led.due)||0) : 0;
+  const curBal = saleBalance();
   const _sn = document.getElementById('sb-shopname'); const shop = _sn ? ((_sn.lastElementChild && _sn.lastElementChild.textContent) || _sn.textContent.replace(/^\s*Billzen\s*/,'')) : '';
   return `
   <div class="vch">
@@ -5162,7 +5160,7 @@ function viewSales(){
       <div class="vch-top">
         <div class="vch-party">
           <div class="vch-r"><b>Party A/c name</b><span>:</span><input type="text" id="sa-customer" value="${esc(saleCustomerDraft.name)}" placeholder="WALK-IN CUSTOMER" autocomplete="off"></div>
-          <div class="vch-r"><i>Current balance</i><span>:</span><em class="num">${money(curBal)}</em></div>
+          <div class="vch-r"><i>Current balance</i><span>:</span><em class="num" id="sa-curbal">${money(curBal)}</em></div>
           <div class="vch-walk"><div class="vch-wh">Walk-in / customer details <i>(optional — prints on the bill)</i></div>
             <div class="vch-wg">
               <label>Mobile</label><input type="tel" id="sa-phone" value="${esc(saleCustomerDraft.phone)}" autocomplete="off">
@@ -7626,6 +7624,16 @@ function psCreate(){
   if(kind==='customer'){ openModal(customerFormModal(null)); const n = document.getElementById('cu-name'); if(n && q) n.value = q; }
   else { openModal(supplierFormModal(null, null)); const n = document.getElementById('cu-name'); if(n && q) n.value = q; }
 }
+/* Party balance on the sales voucher */
+function saleBalance(){
+  const phone = (saleCustomerDraft.phone||'').trim().toLowerCase(), name = (saleCustomerDraft.name||'').trim().toLowerCase();
+  if(!phone && !name) return 0;
+  const list = customerLedgerList().filter(c=>c.key!=='walk-in');
+  const c = list.find(x=>x.key===(phone||name)) || list.find(x=>(x.name||'').trim().toLowerCase()===name);
+  return c ? (Number(c.due)||0) : 0;
+}
+function showSaleBalance(){ const el = document.getElementById('sa-curbal'); if(el) el.textContent = money(saleBalance()); }
+['input','change'].forEach(t=>document.addEventListener(t, e=>{ if(e.target.id==='sa-customer' || e.target.id==='sa-phone') setTimeout(showSaleBalance, 0); }));
 function psFocusFirstItem(sel){
   const f = [...document.querySelectorAll(sel)].find(x=>!x.value) || document.querySelector(sel);
   if(f){ f.focus(); try{ f.select(); }catch(_){} }
@@ -7645,6 +7653,7 @@ function psPick(item){
     const set = (id,v)=>{ const el = document.getElementById(id); if(el) el.value = v; };
     set('sa-customer', name); set('sa-phone', phone); set('sa-address', address);
     saleCustomerDraft.name = name; saleCustomerDraft.phone = phone; saleCustomerDraft.address = address;
+    showSaleBalance();
     psFocusFirstItem('.sa-product');
     return;
   }
@@ -10236,7 +10245,7 @@ function viewVoucherPay(kind){
     const st = vpStatus(type, party.key, d.editId);
     bills = st.bills.filter(b=>b.due>0.009); advance = st.advance;
     bal = bills.reduce((a,b)=>a+b.due,0) - advance;
-    if(d.editId){ const now = billStatus(type, party.key); bal = now.bills.filter(b=>b.due>0.009).reduce((t,b)=>t+b.due,0) - now.advance; }   // balance as it is today
+    if(d.editId) bal = Number(party.due)||0;   // same balance as the ledger list, this voucher included
   }
   const shop = (()=>{ const n=document.getElementById('sb-shopname'); return n ? ((n.lastElementChild&&n.lastElementChild.textContent)||n.textContent.replace(/^\s*Billzen\s*/,'')) : ''; })();
   const sumAl = Object.values(d.alloc).reduce((a,v)=>a+(Number(v)||0),0);
