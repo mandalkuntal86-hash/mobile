@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="2026.12.27-1">
+<meta name="app-version" content="2026.12.27-3">
 <!-- RELEASE: to publish an update, change the content above (e.g. 2026.12.18-1) and upload this file again. Open copies will then offer "Update now". -->
 <title>Billzen — Mobile Shop Billing</title>
 <meta name="theme-color" content="#0f316a">
@@ -1705,7 +1705,7 @@ html body.bzm:has(#main .vch input:focus) #bzm-nav{display:none}
       <span class="hdr-co" id="hdr-co"></span>
       <input id="find" class="find" type="text" placeholder="Find product, IMEI/SL No., customer or supplier (Alt+F)" aria-label="Search" autocomplete="off">
       <div class="top-actions">
-        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-1</button>
+        <button id="ver-btn" type="button" title="Click to check for updates">v2026.12.27-3</button>
         <span id="sb-status">Connecting to Firebase…</span>
         <span id="sb-user"></span>
         <span id="dt"></span>
@@ -3346,7 +3346,7 @@ async function loadCompany(id){
     if(!snap.exists()) return false;
     state = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), snap.data());
     dataDocRef = ref; fbStatus = 'ok'; fbError = ''; backupList = null; backupErr = '';
-    auditBase = auditMap();
+    vpNumberAll(); auditBase = auditMap();
   }catch(e){
     console.error('Company load failed', e);
     fbStatus = 'error'; fbError = e.message || ''; renderConnBadge();
@@ -3483,6 +3483,16 @@ function tracksImei(productOrId){
 }
 /* Voucher activity log: who created, altered or deleted each voucher, and when */
 let auditBase = null;
+/* Receipt (RCT-) and Payment (PAY-) voucher numbers */
+const vpPrefix = type => type==='customer' ? 'RCT-' : 'PAY-';
+function vpNextNo(type){
+  const pre = vpPrefix(type), used = (state.payments||[]).filter(p=>p.partyType===type).map(p=>Number(String(p.no||'').replace(pre,''))||0);
+  return pre + String(Math.max((state.vseq||{})[type]||0, ...used) + 1).padStart(4,'0');
+}
+function vpNumberAll(){
+  (state.payments||[]).filter(p=>!p.no).sort((a,b)=>String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))
+    .forEach(p=>{ p.no = vpNextNo(p.partyType); (state.vseq = state.vseq||{})[p.partyType] = Number(p.no.replace(vpPrefix(p.partyType),'')); });
+}
 function auditMap(){
   const m = {}, med = state.med || {};
   const add = (list,type)=>(list||[]).forEach(x=>{
@@ -3534,6 +3544,7 @@ function auditCell(e){
 function saveState(){
   billCache = {};
   if(!dataDocRef) return;
+  vpNumberAll();
   auditScan();
   clearTimeout(saveTimer);
   const ref = dataDocRef, snapshot = JSON.parse(JSON.stringify(state)); // snapshot now, so a company switch can never write the wrong data
@@ -7698,6 +7709,7 @@ function psPick(item){
   }, true);
 })();
 
+document.head.insertAdjacentHTML('beforeend','<style>.vch-meta{min-width:320px}.vch-meta input[type=date]{width:175px;min-width:175px;flex:none}</style>');
 /* Saved sale / purchase opens as a full voucher page; view only for users who can't edit */
 document.head.insertAdjacentHTML('beforeend','<style>.modal-bg.vpage{padding:0;align-items:stretch}.modal-bg.vpage>.modal{width:100%;max-width:none!important;height:100%;max-height:100vh;margin:0;border-radius:0;overflow:auto}.vpage .modal-head{background:#0369a1}.vpage .modal-head h2{color:#fff}</style>');
 function voucherPage(root){
@@ -8005,6 +8017,7 @@ function attachModalHandlers(){
         if(sumAl > amount + 0.009){ alert('The amounts applied to bills (' + money(sumAl) + ') are more than the payment amount (' + money(amount) + ').'); return; }
       }
       const oldId = saveLedBtn.dataset.id;
+      const oldNo = oldId ? (state.payments.find(p=>p.id===oldId)||{}).no : undefined;
       if(oldId){
         if(!isAdmin()){ alert('Only an admin can edit a ledger entry.'); return; }
         state.payments = state.payments.filter(p=>p.id!==oldId);
@@ -8013,7 +8026,7 @@ function attachModalHandlers(){
       if(!state.ledgerEntries) state.ledgerEntries = [];
       const id = oldId || uid(kind==='payment' ? 'pay' : 'led');
       if(kind==='payment'){
-        state.payments.push({ id, date, partyKey:key, partyName:name, partyType:type, amount, mode:document.getElementById('le-mode').value, ref, note, allocations });
+        state.payments.push({ id, no:oldNo, date, partyKey:key, partyName:name, partyType:type, amount, mode:document.getElementById('le-mode').value, ref, note, allocations });
       }else{
         state.ledgerEntries.push({ id, date, partyKey:key, partyName:name, partyType:type, kind, amount, ref, note, createdBy: currentUser ? currentUser.username : '' });
       }
@@ -9086,7 +9099,7 @@ function dbCollect(){
   (med.purchases||[]).forEach(x=> add(x.date,'Purchase',x.no||x.invNo,x.supplier,'',0,Number(x.total)||0,'Medicine purchase'+(x.invNo?' · Inv '+x.invNo:'')+' · Paid '+money(x.paid),'mpurchase',x.id));
   (state.payments||[]).forEach(x=>{
     const cust = x.partyType==='customer', amt = Number(x.amount)||0;
-    add(x.date, cust?'Receipt':'Payment', x.ref, x.partyName, x.mode, cust?0:amt, cust?amt:0, x.note,'payment',x.id,x);
+    add(x.date, cust?'Receipt':'Payment', x.no||x.ref, x.partyName, x.mode, cust?0:amt, cust?amt:0, x.note,'payment',x.id,x);
   });
   (state.ledgerEntries||[]).forEach(x=>{
     const list = LEDGER_KINDS[x.partyType] || LEDGER_KINDS.customer, k = list.find(z=>z.id===x.kind) || {}, amt = Number(x.amount)||0;
@@ -10223,6 +10236,7 @@ function viewVoucherPay(kind){
     const st = vpStatus(type, party.key, d.editId);
     bills = st.bills.filter(b=>b.due>0.009); advance = st.advance;
     bal = bills.reduce((a,b)=>a+b.due,0) - advance;
+    if(d.editId){ const now = billStatus(type, party.key); bal = now.bills.filter(b=>b.due>0.009).reduce((t,b)=>t+b.due,0) - now.advance; }   // balance as it is today
   }
   const shop = (()=>{ const n=document.getElementById('sb-shopname'); return n ? ((n.lastElementChild&&n.lastElementChild.textContent)||n.textContent.replace(/^\s*Billzen\s*/,'')) : ''; })();
   const sumAl = Object.values(d.alloc).reduce((a,v)=>a+(Number(v)||0),0);
@@ -10230,7 +10244,7 @@ function viewVoucherPay(kind){
   <div class="vch">
     <div class="vch-title"><span>${isR?'Receipt':'Payment'} Voucher ${d.editId?'Alteration':'Creation'}</span><span>${esc(shop)}</span><span>${d.editId?'<button type="button" class="vch-link" data-action="vp-log">Voucher Activity (Alt+H)</button>':''}</span></div>
     <div class="vch-body">
-      <span class="vch-pill">${isR?'Receipt':'Payment'}</span>
+      <span class="vch-pill">${isR?'Receipt':'Payment'}</span> <b class="num">No. ${esc(d.editId ? ((state.payments.find(p=>p.id===d.editId)||{}).no||'') : vpNextNo(type))}</b>
       <div class="vch-top">
         <div class="vch-party">
           <div class="vch-r"><b>${isR?'Received from':'Paid to'}</b><span>:</span><input type="text" id="${isR?'rc-party':'py-party'}" value="${esc(d.party)}" placeholder="${isR?'Select customer':'Select supplier'}" autocomplete="off"></div>
@@ -10249,7 +10263,7 @@ function viewVoucherPay(kind){
           <label>Narration</label><input type="text" id="vp-note" value="${esc(d.note)}" placeholder="optional">
         </div>
       </div>
-      <div class="itemhead" style="grid-template-columns:1fr 1.4fr 1fr 1fr 1.2fr;"><div>Bill date</div><div>Bill no.</div><div style="text-align:right">Bill total</div><div style="text-align:right">Pending</div><div style="text-align:right">${isR?'Receive':'Pay'} against this bill</div></div>
+      <div class="itemhead" style="grid-template-columns:1fr 1.4fr 1fr 1fr 1.2fr;"><div>Bill date</div><div>Bill no.</div><div style="text-align:right">Bill total</div><div style="text-align:right">${d.editId?'Pending before this voucher':'Pending'}</div><div style="text-align:right">${isR?'Receive':'Pay'} against this bill</div></div>
       <div id="vp-bills">${
         !party ? `<div class="imei-hint" style="padding:12px 6px;">Select a ${isR?'customer':'supplier'} to see the pending bills. Alt+C creates a new one.</div>`
         : bills.length===0 ? `<div class="imei-hint" style="padding:12px 6px;">No pending bills for ${esc(party.name)}${advance>0?` — advance ${money(advance)} already on account`:''}. The amount will be kept as an advance.</div>`
