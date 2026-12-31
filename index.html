@@ -9081,21 +9081,13 @@ async function handleConsoleClick(e){
   const loginStatus = document.getElementById('login-status');
   const retryDbBtn = document.getElementById('retry-db-btn');
   const signoutBtn = document.getElementById('signout-btn');
-  const AUTO_LOGOUT_MS = 20 * 60 * 1000;
-  let logoutTimer = null;
 
   function showError(msg){ errBox.textContent = msg; errBox.style.display = 'block'; }
   function hideError(){ errBox.style.display = 'none'; }
-  function clearLogoutTimer(){ if(logoutTimer){ clearTimeout(logoutTimer); logoutTimer = null; } }
-  function resetLogoutTimer(){
-    if(!currentUser) return;
-    clearLogoutTimer();
-    logoutTimer = setTimeout(()=>{ if(currentUser) performLogout('Your session expired after 20 minutes of inactivity.'); }, AUTO_LOGOUT_MS);
-  }
   function performLogout(message=''){
     currentUser = null; resetState();
     localStorage.removeItem(SESSION_KEY);
-    clearLogoutTimer(); closeModal();
+    closeModal();
     appRoot.style.display = 'none';
     loginScreen.style.display = 'flex';
     userInp.value = ''; passInp.value = '';
@@ -9110,7 +9102,6 @@ async function handleConsoleClick(e){
     appRoot.style.display = 'flex';
     activeTab = isPlatformMode() ? 'platform' : 'dashboard';
     if(typeof closeMobileSidebar==='function') closeMobileSidebar();
-    resetLogoutTimer();
     render();
     autoBackupIfNeeded();
     autoLocalIfNeeded();
@@ -9143,7 +9134,6 @@ async function handleConsoleClick(e){
     finally{ submitBtn.disabled = false; }
   }
 
-  ['click','keydown','mousemove','touchstart','scroll','pointerdown'].forEach(evt => document.addEventListener(evt, resetLogoutTimer, { passive: true }));
   submitBtn.addEventListener('click', doLogin);
   passInp.addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
   userInp.addEventListener('keydown', e=>{ if(e.key==='Enter') passInp.focus(); });
